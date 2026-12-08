@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../platform/firebase_state_store.dart';
+
 class ExpenseGroup {
   const ExpenseGroup({
     required this.id,
@@ -189,41 +191,55 @@ class UtilitiesNotifier extends Notifier<UtilitiesState> {
       if (raw == null || raw.isEmpty) return;
       final map = jsonDecode(raw) as Map<String, dynamic>;
 
-      final groups = ((map['expenseGroups'] as List<dynamic>?) ?? const [])
-          .whereType<Map<String, dynamic>>()
-          .map(ExpenseGroup.fromJson)
-          .toList();
+      state = _stateFromJson(map);
 
-      state = UtilitiesState(
-        expenseGroups: groups.isEmpty ? [_defaultPersonalGroup] : groups,
-        expenses: ((map['expenses'] as List<dynamic>?) ?? const [])
-            .whereType<Map<String, dynamic>>()
-            .map(ExpenseEntry.fromJson)
-            .toList(),
-        voiceNotes: ((map['voiceNotes'] as List<dynamic>?) ?? const [])
-            .whereType<Map<String, dynamic>>()
-            .map(VoiceNoteEntry.fromJson)
-            .toList(),
-        activities: ((map['activities'] as List<dynamic>?) ?? const [])
-            .whereType<Map<String, dynamic>>()
-            .map(ActivityEvent.fromJson)
-            .toList(),
-      );
+      final cloud = await FirebaseStateStore.instance.read();
+      if (!cloud.available) return;
+      final loaded = cloud.data == null ? state : _stateFromJson(cloud.data!);
+      state = loaded;
+      final payload = _stateToJson(loaded);
+      await prefs.setString(_storageKey, jsonEncode(payload));
+      if (cloud.data == null) await FirebaseStateStore.instance.write(payload);
     } catch (_) {
       // Keep default state on corrupt storage.
     }
   }
 
+  UtilitiesState _stateFromJson(Map<String, dynamic> map) {
+    final groups = ((map['expenseGroups'] as List<dynamic>?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(ExpenseGroup.fromJson)
+        .toList();
+    return UtilitiesState(
+      expenseGroups: groups.isEmpty ? [_defaultPersonalGroup] : groups,
+      expenses: ((map['expenses'] as List<dynamic>?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(ExpenseEntry.fromJson)
+          .toList(),
+      voiceNotes: ((map['voiceNotes'] as List<dynamic>?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(VoiceNoteEntry.fromJson)
+          .toList(),
+      activities: ((map['activities'] as List<dynamic>?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(ActivityEvent.fromJson)
+          .toList(),
+    );
+  }
+
+  Map<String, dynamic> _stateToJson(UtilitiesState value) => {
+        'expenseGroups': value.expenseGroups.map((g) => g.toJson()).toList(),
+        'expenses': value.expenses.map((e) => e.toJson()).toList(),
+        'voiceNotes': value.voiceNotes.map((v) => v.toJson()).toList(),
+        'activities': value.activities.take(30).map((a) => a.toJson()).toList(),
+      };
+
   Future<void> _save() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final payload = jsonEncode({
-        'expenseGroups': state.expenseGroups.map((g) => g.toJson()).toList(),
-        'expenses': state.expenses.map((e) => e.toJson()).toList(),
-        'voiceNotes': state.voiceNotes.map((v) => v.toJson()).toList(),
-        'activities': state.activities.take(30).map((a) => a.toJson()).toList(),
-      });
-      await prefs.setString(_storageKey, payload);
+      final data = _stateToJson(state);
+      await prefs.setString(_storageKey, jsonEncode(data));
+      await FirebaseStateStore.instance.write(data);
     } catch (_) {}
   }
 

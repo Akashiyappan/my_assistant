@@ -3,7 +3,10 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  cloud_firestore
   ffmpeg_kit_flutter_new
+  firebase_auth
+  firebase_core
   gal
   geolocator_windows
   office_viewer

@@ -69,6 +69,22 @@ flutter build apk --debug
 
 iOS must be built on macOS.
 
-Before publishing to a store: change the `com.example` application id, configure
-release signing, and expect review questions about background location, exact
-battery optimisation exemption and full screen intent permissions.
+Before publishing to a store: confirm the application id is the permanent ID
+you want to publish, configure release signing, and expect review questions
+about background location, exact battery optimisation exemption and full
+screen intent permissions.
+
+## Firebase backup
+
+Android uses the Firebase app registered as `com.sky.helper` in project
+`sky-helper-f8689`. The app backs up structured utility data (expense groups,
+expenses, voice notes and recent activity) to the signed-in user's Firestore
+document, as well as the last selected destination. With the current anonymous
+sign-in setup, that account is specific to this installation; it does not
+provide cross-device recovery. Active alarm state and media files stay on the
+device and are not stored in Firestore.
+
+Before cloud backup works, create a Cloud Firestore database in the Firebase
+console, enable **Authentication → Sign-in method → Anonymous**, and deploy the
+included rules with `firebase deploy --only firestore:rules`. If Firebase is
+unavailable, the app continues using its local preferences store.

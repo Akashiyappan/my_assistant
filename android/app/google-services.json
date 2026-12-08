@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "297927203792",
+    "project_id": "sky-helper-f8689",
+    "storage_bucket": "sky-helper-f8689.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:297927203792:android:59d2c5352c7b145199b7d5",
+        "android_client_info": {
+          "package_name": "com.sky.helper"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAiBdUVfKWovU_A96qS6U635EnkyhI_6Rg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

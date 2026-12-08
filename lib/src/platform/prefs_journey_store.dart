@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/journey.dart';
 import '../core/ports.dart';
+import 'firebase_state_store.dart';
 
 /// Uses the uncached preferences API because the UI and the Android service
 /// run in different isolates.
@@ -41,12 +43,28 @@ class PrefsJourneyStore implements JourneyStore {
   }
 
   @override
-  Future<Destination?> loadLastDestination() =>
-      _decode(_destination, Destination.fromJson);
+  Future<Destination?> loadLastDestination() async {
+    final local = await _decode(_destination, Destination.fromJson);
+    if (local != null) return local;
+    final cloud = await FirebaseStateStore.instance.readLastDestination();
+    final data = cloud.data;
+    if (!cloud.available || data == null) return null;
+    try {
+      final destination = Destination.fromJson(data);
+      await _prefs.setString(_destination, jsonEncode(destination.toJson()));
+      return destination;
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
-  Future<void> saveLastDestination(Destination destination) =>
-      _prefs.setString(_destination, jsonEncode(destination.toJson()));
+  Future<void> saveLastDestination(Destination destination) async {
+    await _prefs.setString(_destination, jsonEncode(destination.toJson()));
+    unawaited(
+      FirebaseStateStore.instance.writeLastDestination(destination.toJson()),
+    );
+  }
 
   /// Returns `null` for missing or unreadable data.
   Future<T?> _decode<T>(

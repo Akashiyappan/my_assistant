@@ -30,9 +30,9 @@ class SettingsScreen extends ConsumerWidget {
                   Icons.shield_outlined,
                   color: AppColors.forestGreen,
                 ),
-                title: Text('On-Device Processing'),
+                title: Text('Cloud & Device Storage'),
                 subtitle: Text(
-                  'Destination Alarm, expense groups, voice notes, and video-to-audio extraction run locally. No platform passwords or cookies are stored.',
+                  'Expenses, voice notes, recent activity, and your saved destination can back up to an anonymous account tied to this installation when Firebase is enabled. Active alarms and media files stay on this device.',
                 ),
               ),
               const Divider(height: 1),
