@@ -1,0 +1,69 @@
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../core/journey.dart';
+import '../core/ports.dart';
+
+/// Uses the uncached preferences API because the UI and the Android service
+/// run in different isolates.
+class PrefsJourneyStore implements JourneyStore {
+  PrefsJourneyStore([SharedPreferencesAsync? preferences])
+    : _prefs = preferences ?? SharedPreferencesAsync();
+
+  static const _journey = 'journey';
+  static const _cleared = 'cleared_journey_id';
+  static const _destination = 'last_destination';
+
+  final SharedPreferencesAsync _prefs;
+
+  @override
+  Future<Journey?> load() async {
+    final journey = await _decode(_journey, Journey.fromJson);
+    // Guards against a check in another isolate saving after a stop.
+    if (journey == null || journey.id == await _prefs.getString(_cleared)) {
+      return null;
+    }
+    return journey;
+  }
+
+  @override
+  Future<void> save(Journey journey) async {
+    if (journey.id == await _prefs.getString(_cleared)) return;
+    await _prefs.setString(_journey, jsonEncode(journey.toJson()));
+  }
+
+  @override
+  Future<void> clear() async {
+    final journey = await load();
+    if (journey != null) await _prefs.setString(_cleared, journey.id);
+    await _prefs.remove(_journey);
+  }
+
+  @override
+  Future<Destination?> loadLastDestination() =>
+      _decode(_destination, Destination.fromJson);
+
+  @override
+  Future<void> saveLastDestination(Destination destination) =>
+      _prefs.setString(_destination, jsonEncode(destination.toJson()));
+
+  /// Returns `null` for missing or unreadable data.
+  Future<T?> _decode<T>(
+    String key,
+    T Function(Map<String, dynamic>) fromJson,
+  ) async {
+    final text = await _prefs.getString(key);
+    if (text == null) return null;
+    try {
+      return fromJson(jsonDecode(text) as Map<String, dynamic>);
+    } on Object catch (error) {
+      if (error is FormatException ||
+          error is TypeError ||
+          error is ArgumentError) {
+        return null;
+      }
+      rethrow;
+    }
+  }
+}
