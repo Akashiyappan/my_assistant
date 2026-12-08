@@ -16,6 +16,7 @@ abstract final class UtilityIds {
   static const String calculator = 'calculator';
   static const String voiceNotes = 'voice_notes';
   static const String expenseGroups = 'expense_groups';
+  static const String documentReader = 'document_reader';
 }
 
 class UtilityDescriptor {
@@ -91,6 +92,15 @@ abstract final class UtilityCatalog {
       category: UtilityCategory.productivity,
       icon: Icons.account_balance_wallet_outlined,
       keywords: ['expense', 'groups', 'budget', 'split', 'money'],
+    ),
+    UtilityDescriptor(
+      id: UtilityIds.documentReader,
+      title: 'Document Reader',
+      description: 'Open PDF, Word, and PowerPoint files.',
+      category: UtilityCategory.productivity,
+      icon: Icons.description_outlined,
+      useTerracotta: true,
+      keywords: ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'reader', 'documents'],
     ),
   ];
 

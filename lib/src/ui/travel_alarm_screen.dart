@@ -7,6 +7,7 @@ import '../platform/journey_controller.dart';
 import '../platform/journey_task.dart';
 import '../theme/app_theme.dart';
 import 'components/components.dart';
+import 'screens/destination_map_picker.dart';
 
 /// Dedicated screen for the existing Destination Alarm module.
 ///
@@ -128,22 +129,38 @@ class _DestinationForm extends StatefulWidget {
 class _DestinationFormState extends State<_DestinationForm> {
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.initial?.name);
-  late final _coordinates = TextEditingController(
-    text: widget.initial == null
-        ? ''
-        : '${widget.initial!.latitude}, ${widget.initial!.longitude}',
-  );
+  late Destination? _selectedDestination = widget.initial;
 
   @override
   void dispose() {
     _name.dispose();
-    _coordinates.dispose();
     super.dispose();
+  }
+
+  Future<void> _chooseOnMap() async {
+    final selection = await Navigator.of(context).push<DestinationMapSelection>(
+      MaterialPageRoute<DestinationMapSelection>(
+        builder: (_) => DestinationMapPicker(initial: _selectedDestination),
+      ),
+    );
+    if (!mounted || selection == null) return;
+    setState(() {
+      _selectedDestination = Destination(
+        name: _name.text.trim().isNotEmpty
+            ? _name.text.trim()
+            : (selection.placeName ?? 'Destination'),
+        latitude: selection.point.latitude,
+        longitude: selection.point.longitude,
+      );
+      if (_name.text.trim().isEmpty && selection.placeName != null) {
+        _name.text = selection.placeName!;
+      }
+    });
   }
 
   void _submit() {
     if (!_form.currentState!.validate()) return;
-    final point = Destination.parseCoordinates(_coordinates.text)!;
+    final point = _selectedDestination!;
     widget.onStart(
       Destination(
         name: _name.text.trim(),
@@ -166,22 +183,39 @@ class _DestinationFormState extends State<_DestinationForm> {
             validator: (value) => value!.trim().isEmpty ? 'Enter a name' : null,
           ),
           const SizedBox(height: 12),
-          TextFormField(
-            controller: _coordinates,
-            decoration: const InputDecoration(
-              labelText: 'Coordinates',
-              hintText: '12.9716, 77.5946',
-              helperText: 'Latitude, longitude. Paste from any map app.',
+          OutlinedButton.icon(
+            onPressed: widget.enabled ? _chooseOnMap : null,
+            icon: const Icon(Icons.map_outlined),
+            label: Text(
+              _selectedDestination == null
+                  ? 'Choose location on map'
+                  : 'Change location on map',
             ),
-            validator: (value) => Destination.parseCoordinates(value!) == null
-                ? 'Enter as latitude, longitude'
-                : null,
           ),
+          const SizedBox(height: 8),
+          if (_selectedDestination == null)
+            Text(
+              'Search for a place or tap the map to pin your destination.',
+              style: Theme.of(context).textTheme.bodySmall,
+            )
+          else
+            Row(
+              children: [
+                const Icon(Icons.location_on_rounded, color: AppColors.forestGreen),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Location pinned on map',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ),
+              ],
+            ),
           const SizedBox(height: 20),
           PrimaryButton(
             label: 'Start alarm',
             icon: Icons.alarm_on_rounded,
-            onPressed: widget.enabled ? _submit : null,
+            onPressed: widget.enabled && _selectedDestination != null ? _submit : null,
           ),
           const SizedBox(height: 12),
           Text(

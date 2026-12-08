@@ -13,6 +13,7 @@ import 'components/components.dart';
 import 'screens/activity_screen.dart';
 import 'screens/all_utilities_screen.dart';
 import 'screens/settings_screen.dart';
+import 'screens/document_reader_screen.dart';
 import 'screens/utility_navigator.dart';
 import 'travel_alarm_screen.dart';
 import 'utilities/utilities_provider.dart';
@@ -56,6 +57,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _handleIncomingShare(IncomingSharedMedia shared) async {
+    final extension = shared.name.split('.').last.toLowerCase();
+    final isDocument = shared.mimeType == 'application/pdf' ||
+        shared.mimeType.contains('wordprocessingml') ||
+        shared.mimeType == 'application/msword' ||
+        shared.mimeType.contains('presentationml') ||
+        shared.mimeType == 'application/vnd.ms-powerpoint' ||
+        const {'pdf', 'doc', 'docx', 'ppt', 'pptx'}.contains(extension);
+    if (isDocument) {
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => DocumentReaderScreen(
+            initialPath: shared.path,
+            initialName: shared.name,
+          ),
+        ),
+      );
+      return;
+    }
     final imported = await ref
         .read(audioExtractionProvider.notifier)
         .importSharedMedia(shared);

@@ -7,6 +7,7 @@ import '../utilities/utility_registry.dart';
 import 'calculator_screen.dart';
 import 'expense_groups_screen.dart';
 import 'voice_notes_screen.dart';
+import 'document_reader_screen.dart';
 
 /// Shared navigation router for opening any of the 5 utilities.
 void openUtilityScreen(
@@ -21,6 +22,7 @@ void openUtilityScreen(
     UtilityIds.calculator => const CalculatorScreen(),
     UtilityIds.voiceNotes => const VoiceNotesScreen(),
     UtilityIds.expenseGroups => const ExpenseGroupsScreen(),
+    UtilityIds.documentReader => const DocumentReaderScreen(),
     _ => const CalculatorScreen(),
   };
 

@@ -48,6 +48,10 @@ dependencies:
   video_player: ^2.14.1
   just_audio: ^0.10.6
   ffmpeg_kit_flutter_new: ^5.0.0
+  office_viewer: ^0.1.0
+  flutter_map: ^8.4.0
+  latlong2: ^0.9.1
+  http: ^1.6.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

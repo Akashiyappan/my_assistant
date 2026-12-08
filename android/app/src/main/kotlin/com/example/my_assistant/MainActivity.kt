@@ -59,17 +59,29 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun handleIncomingIntent(intent: Intent?, emitEvent: Boolean) {
-        if (intent?.action != Intent.ACTION_SEND) return
-        val type = intent.type ?: ""
-        if (!type.startsWith("video/") && !type.startsWith("audio/")) return
-
-        val uri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (intent?.action != Intent.ACTION_SEND && intent?.action != Intent.ACTION_VIEW) return
+        val uri: Uri? = if (intent.action == Intent.ACTION_VIEW) {
+            intent.data
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
         } else {
             @Suppress("DEPRECATION")
             intent.getParcelableExtra(Intent.EXTRA_STREAM)
         }
         if (uri == null) return
+        val name = resolveDisplayName(uri).orEmpty()
+        val declaredType = intent.type ?: contentResolver.getType(uri)
+        val type = if (declaredType.isNullOrBlank() || declaredType == "application/octet-stream") {
+            mimeTypeForName(name)
+        } else {
+            declaredType
+        }
+        val isSupported = type.startsWith("video/") || type.startsWith("audio/") ||
+            type == "application/pdf" || type == "application/msword" ||
+            type == "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+            type == "application/vnd.ms-powerpoint" ||
+            type == "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        if (!isSupported) return
 
         val copied = copyUriToCache(uri, type) ?: return
         if (emitEvent && eventSink != null) {
@@ -79,9 +91,33 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun mimeTypeForName(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
+        "pdf" -> "application/pdf"
+        "doc" -> "application/msword"
+        "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        "ppt" -> "application/vnd.ms-powerpoint"
+        "pptx" -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        "mp3" -> "audio/mpeg"
+        "m4a" -> "audio/mp4"
+        "wav" -> "audio/wav"
+        "mp4" -> "video/mp4"
+        "mov" -> "video/quicktime"
+        "mkv" -> "video/x-matroska"
+        else -> ""
+    }
+
     private fun copyUriToCache(uri: Uri, mimeType: String): Map<String, String>? {
         return try {
-            val fileName = resolveDisplayName(uri) ?: "shared_${System.currentTimeMillis()}.mp4"
+            val fallbackExtension = when (mimeType) {
+                "application/pdf" -> "pdf"
+                "application/msword" -> "doc"
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> "docx"
+                "application/vnd.ms-powerpoint" -> "ppt"
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation" -> "pptx"
+                "audio/mpeg" -> "mp3"
+                else -> "mp4"
+            }
+            val fileName = resolveDisplayName(uri) ?: "shared_${System.currentTimeMillis()}.$fallbackExtension"
             val sharedDir = File(cacheDir, "shared_media")
             if (!sharedDir.exists()) sharedDir.mkdirs()
             val outFile = File(sharedDir, "${System.currentTimeMillis()}_$fileName")
