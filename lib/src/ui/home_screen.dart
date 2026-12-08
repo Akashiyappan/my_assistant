@@ -1,232 +1,228 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/smart_media_manager/models/smart_media_models.dart';
+import '../../features/smart_media_manager/presentation/smart_media_manager_screen.dart';
+import '../../features/smart_media_manager/presentation/smart_media_providers.dart';
 import '../core/journey.dart';
 import '../platform/journey_controller.dart';
-import '../platform/journey_task.dart';
+import '../theme/app_theme.dart';
+import 'components/components.dart';
+import 'screens/activity_screen.dart';
+import 'screens/all_utilities_screen.dart';
+import 'screens/settings_screen.dart';
+import 'screens/utility_navigator.dart';
+import 'travel_alarm_screen.dart';
+import 'utilities/utilities_provider.dart';
+import 'utilities/utility_registry.dart';
 
-class HomeScreen extends StatefulWidget {
+/// Main Home Dashboard and Bottom Navigation Shell for My Assistant.
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key, required this.controller});
 
   final JourneyController controller;
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends ConsumerState<HomeScreen> {
   late final AppLifecycleListener _lifecycle;
-  bool _busy = false;
+  final _searchCtrl = TextEditingController();
+  StreamSubscription<IncomingSharedMedia>? _shareSub;
+
+  int _tabIndex = 0;
+  String _searchQuery = '';
 
   JourneyController get _controller => widget.controller;
 
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onResume: () => _run(_controller.resume));
-    unawaited(_run(_controller.resume));
+    _lifecycle = AppLifecycleListener(onResume: _resumeSafely);
+    unawaited(_resumeSafely());
+    unawaited(_initShareListener());
+  }
+
+  Future<void> _initShareListener() async {
+    final shareService = ref.read(shareImportServiceProvider);
+    final initial = await shareService.getInitialSharedMedia();
+    if (initial != null && mounted) {
+      await _handleIncomingShare(initial);
+    }
+    _shareSub = shareService.sharedMediaStream().listen(_handleIncomingShare);
+  }
+
+  Future<void> _handleIncomingShare(IncomingSharedMedia shared) async {
+    final imported = await ref
+        .read(audioExtractionProvider.notifier)
+        .importSharedMedia(shared);
+    if (!mounted || imported == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const SmartMediaManagerScreen(),
+      ),
+    );
+  }
+
+  Future<void> _resumeSafely() async {
+    try {
+      await _controller.resume();
+    } catch (_) {
+      // Any JourneyStartException is surfaced when opening Destination Alarm.
+    }
   }
 
   @override
   void dispose() {
+    _shareSub?.cancel();
     _lifecycle.dispose();
+    _searchCtrl.dispose();
     super.dispose();
   }
 
-  /// Runs a journey action, ignoring it while another is in progress.
-  Future<void> _run(Future<void> Function() action) async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      await action();
-    } on JourneyStartException catch (error) {
-      _showError(error.message, error.openSettings);
-    } catch (error) {
-      _showError('Something went wrong: $error', null);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  /// Not gated on [_busy]: a ringing alarm must always be stoppable.
-  Future<void> _stop() async {
-    try {
-      await _controller.stop();
-    } catch (error) {
-      _showError('Could not stop the journey: $error', null);
-    }
-  }
-
-  void _showError(String message, Future<void> Function()? openSettings) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        action: openSettings == null
-            ? null
-            : SnackBarAction(label: 'Settings', onPressed: openSettings),
-      ),
-    );
+  String _greetingForNow() {
+    final hour = DateTime.now().hour;
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Destination alarm')),
-      body: ListenableBuilder(
-        listenable: _controller,
-        builder: (context, _) {
-          final journey = _controller.journey;
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              if (journey == null)
-                _DestinationForm(
-                  key: ValueKey(_controller.lastDestination == null),
-                  initial: _controller.lastDestination,
-                  enabled: !_busy,
-                  onStart: (destination) =>
-                      _run(() => _controller.start(destination)),
-                )
-              else
-                _JourneyView(
-                  journey: journey,
-                  warning: _controller.warning,
-                  onStop: _stop,
+    final pages = [
+      _buildHomeDashboard(context),
+      AllUtilitiesScreen(journeyController: _controller),
+      ActivityScreen(journeyController: _controller),
+      const SettingsScreen(),
+    ];
+
+    return AppScaffold(
+      body: IndexedStack(
+        index: _tabIndex,
+        children: pages,
+      ),
+      bottomNavigationBar: AppBottomNavigation(
+        currentIndex: _tabIndex,
+        onTap: (idx) => setState(() => _tabIndex = idx),
+      ),
+    );
+  }
+
+  Widget _buildHomeDashboard(BuildContext context) {
+    final utilState = ref.watch(utilitiesProvider);
+
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) {
+        final journey = _controller.journey;
+        final ringing = journey?.status == JourneyStatus.ringing;
+
+        final visibleUtilities =
+            UtilityCatalog.all.where((u) => u.matches(_searchQuery)).toList();
+
+        String? cardSubtitle(String id) => switch (id) {
+              UtilityIds.destinationAlarm => journey == null
+                  ? null
+                  : (ringing ? 'Ringing!' : 'Journey active'),
+              UtilityIds.expenseGroups =>
+                '${utilState.expenseGroups.length} group(s)',
+              UtilityIds.voiceNotes => utilState.voiceNotes.isEmpty
+                  ? null
+                  : '${utilState.voiceNotes.length} note(s)',
+              _ => null,
+            };
+
+        return ListView(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          children: [
+            AppHeader(
+              title: 'My Assistant',
+              subtitle: _greetingForNow(),
+              trailingIcon: Icons.settings_outlined,
+              trailingTooltip: 'Settings',
+              onTrailingTap: () => setState(() => _tabIndex = 3),
+            ),
+            AppSearchBar(
+              controller: _searchCtrl,
+              hintText: 'What do you need today?',
+              onChanged: (value) => setState(() => _searchQuery = value),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+
+            if (journey != null) ...[
+              SectionHeader(
+                title: 'Active Utilities',
+                actionLabel: 'Activity',
+                onAction: () => setState(() => _tabIndex = 2),
+              ),
+              StatusCard(
+                title: 'Destination Alarm',
+                statusText: ringing
+                    ? 'Wake up! Ringing for ${journey.destination.name}'
+                    : 'Journey active • ${journey.destination.name}',
+                icon: Icons.alarm_on_rounded,
+                isAlert: ringing,
+                trailing: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor:
+                        ringing ? AppColors.error : AppColors.forestGreen,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    minimumSize: Size.zero,
+                  ),
+                  onPressed: _controller.stop,
+                  child: Text(ringing ? 'Stop' : 'End'),
                 ),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => TravelAlarmScreen(controller: _controller),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
             ],
-          );
-        },
-      ),
-    );
-  }
-}
 
-class _DestinationForm extends StatefulWidget {
-  const _DestinationForm({
-    super.key,
-    required this.initial,
-    required this.enabled,
-    required this.onStart,
-  });
-
-  final Destination? initial;
-  final bool enabled;
-  final ValueChanged<Destination> onStart;
-
-  @override
-  State<_DestinationForm> createState() => _DestinationFormState();
-}
-
-class _DestinationFormState extends State<_DestinationForm> {
-  final _form = GlobalKey<FormState>();
-  late final _name = TextEditingController(text: widget.initial?.name);
-  late final _coordinates = TextEditingController(
-    text: widget.initial == null
-        ? ''
-        : '${widget.initial!.latitude}, ${widget.initial!.longitude}',
-  );
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _coordinates.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    if (!_form.currentState!.validate()) return;
-    final point = Destination.parseCoordinates(_coordinates.text)!;
-    widget.onStart(
-      Destination(
-        name: _name.text.trim(),
-        latitude: point.latitude,
-        longitude: point.longitude,
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Form(
-      key: _form,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextFormField(
-            controller: _name,
-            decoration: const InputDecoration(labelText: 'Destination name'),
-            validator: (value) => value!.trim().isEmpty ? 'Enter a name' : null,
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _coordinates,
-            decoration: const InputDecoration(
-              labelText: 'Coordinates',
-              hintText: '12.9716, 77.5946',
-              helperText: 'Latitude, longitude. Paste from any map app.',
+            SectionHeader(
+              title: _searchQuery.trim().isEmpty
+                  ? 'Quick Actions'
+                  : 'Matching Utilities',
+              actionLabel: 'See all',
+              onAction: () => setState(() => _tabIndex = 1),
             ),
-            validator: (value) => Destination.parseCoordinates(value!) == null
-                ? 'Enter as latitude, longitude'
-                : null,
-          ),
-          const SizedBox(height: 24),
-          FilledButton(
-            onPressed: widget.enabled ? _submit : null,
-            child: const Text('Start alarm'),
-          ),
-          const SizedBox(height: 12),
-          const Text('The alarm rings when you are within 5 km.'),
-        ],
-      ),
-    );
-  }
-}
-
-class _JourneyView extends StatelessWidget {
-  const _JourneyView({
-    required this.journey,
-    required this.warning,
-    required this.onStop,
-  });
-
-  final Journey journey;
-  final String? warning;
-  final VoidCallback onStop;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final ringing = journey.status == JourneyStatus.ringing;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          ringing ? 'Wake up!' : 'Alarm armed',
-          style: theme.textTheme.headlineMedium,
-        ),
-        const SizedBox(height: 8),
-        Text(journey.destination.name, style: theme.textTheme.titleLarge),
-        const SizedBox(height: 8),
-        Text(describeJourney(journey)),
-        if (warning != null && !ringing) ...[
-          const SizedBox(height: 16),
-          Card(
-            color: theme.colorScheme.errorContainer,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(warning!),
-            ),
-          ),
-        ],
-        const SizedBox(height: 32),
-        FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(64)),
-          onPressed: onStop,
-          child: Text(ringing ? 'Stop alarm' : 'Stop journey'),
-        ),
-      ],
+            if (visibleUtilities.isEmpty)
+              const StatusCard(
+                title: 'No utilities matched',
+                statusText: 'Try searching for alarm, video, audio, or expense.',
+                icon: Icons.search_off_rounded,
+              )
+            else
+              UtilityGrid(
+                children: visibleUtilities
+                    .map(
+                      (u) => UtilitySquareCard(
+                        title: u.title,
+                        subtitle: cardSubtitle(u.id),
+                        icon: u.icon,
+                        useTerracottaAccent: u.useTerracotta,
+                        isActive:
+                            u.id == UtilityIds.destinationAlarm && journey != null,
+                        onTap: () => openUtilityScreen(
+                          context,
+                          utility: u,
+                          journeyController: _controller,
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+          ],
+        );
+      },
     );
   }
 }

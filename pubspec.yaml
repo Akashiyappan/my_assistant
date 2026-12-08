@@ -40,7 +40,14 @@ dependencies:
   shared_preferences: ^2.5.6
   timezone: ^0.11.2
   path_provider: ^2.1.6
-
+  flutter_riverpod: ^3.5.0
+  file_picker: ^13.5.0
+  share_plus: ^13.3.1
+  gal: ^3.0.1
+  permission_handler: ^13.1.1
+  video_player: ^2.14.1
+  just_audio: ^0.10.6
+  ffmpeg_kit_flutter_new: ^5.0.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

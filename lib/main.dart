@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'src/platform/journey_controller.dart';
+import 'src/theme/app_theme.dart';
 import 'src/ui/home_screen.dart';
 
 void main() {
@@ -15,10 +17,13 @@ class DestinationAlarmApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Destination Alarm',
-      theme: ThemeData(colorScheme: .fromSeed(seedColor: Colors.deepPurple)),
-      home: HomeScreen(controller: controller),
+    return ProviderScope(
+      child: MaterialApp(
+        title: 'My Assistant',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        home: HomeScreen(controller: controller),
+      ),
     );
   }
 }

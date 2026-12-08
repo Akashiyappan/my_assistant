@@ -28,6 +28,10 @@
 	<string>Your location is checked periodically to ring the alarm near your destination.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Allow "Always" so the destination alarm can ring while the app is in the background or closed.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Select and import your own videos, images, and story media for local processing.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Save downloaded or processed videos and images to your Photo Library.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
