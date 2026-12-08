@@ -7,7 +7,7 @@ import Foundation
 
 import audio_session
 import cloud_firestore
-import ffmpeg_kit_flutter_new
+import ffmpeg_kit_flutter_new_audio
 import file_picker_darwin
 import firebase_auth
 import firebase_core

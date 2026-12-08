@@ -65,7 +65,12 @@ Above 100 km the next check is 30 minutes away. Anything faster than about
 ```
 flutter test
 flutter build apk --debug
+flutter build apk --release --split-per-abi
 ```
+
+For a Google Play release, use `flutter build appbundle --release` so Play can
+deliver only the device's native architecture. The split APK command above
+creates separate APKs; most Android phones use `app-arm64-v8a-release.apk`.
 
 iOS must be built on macOS.
 
