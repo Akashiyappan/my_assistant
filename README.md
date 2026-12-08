@@ -1,4 +1,4 @@
-# Destination Alarm
+# Sky Assistant
 
 Rings a loud alarm, with vibration and a notification, when you get within 5 km
 of a destination. Location is read with single one-shot fixes at an interval

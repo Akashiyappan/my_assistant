@@ -159,7 +159,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           padding: const EdgeInsets.all(AppSpacing.md),
           children: [
             AppHeader(
-              title: 'My Assistant',
+              title: 'Sky Assistant',
               subtitle: _greetingForNow(),
               trailingIcon: Icons.settings_outlined,
               trailingTooltip: 'Settings',

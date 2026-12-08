@@ -1,6 +1,6 @@
 {
-    "name": "my_assistant",
-    "short_name": "my_assistant",
+    "name": "Sky Assistant",
+    "short_name": "Sky Assistant",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

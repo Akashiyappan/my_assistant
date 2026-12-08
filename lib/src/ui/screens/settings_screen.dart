@@ -64,7 +64,7 @@ class SettingsScreen extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.lg),
         const StatusCard(
-          title: 'My Assistant',
+          title: 'Sky Assistant',
           statusText: 'Personal Utility Platform • 5 Core Tools',
           icon: Icons.eco_outlined,
         ),

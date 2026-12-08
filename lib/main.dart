@@ -19,7 +19,7 @@ class DestinationAlarmApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return ProviderScope(
       child: MaterialApp(
-        title: 'My Assistant',
+        title: 'Sky Assistant',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
         home: HomeScreen(controller: controller),
