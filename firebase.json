@@ -1,5 +1,29 @@
 {
   "firestore": {
     "rules": "firestore.rules"
+  },
+  "auth": {
+    "providers": {
+      "anonymous": true
+    }
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "sky-helper-f8689",
+          "appId": "1:297927203792:android:0b11636a4b51ac0f99b7d5",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "sky-helper-f8689",
+          "configurations": {
+            "android": "1:297927203792:android:0b11636a4b51ac0f99b7d5"
+          }
+        }
+      }
+    }
   }
 }

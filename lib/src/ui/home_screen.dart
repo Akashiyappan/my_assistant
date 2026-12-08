@@ -58,7 +58,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Future<void> _handleIncomingShare(IncomingSharedMedia shared) async {
     final extension = shared.name.split('.').last.toLowerCase();
-    final isDocument = shared.mimeType == 'application/pdf' ||
+    final isDocument =
+        shared.mimeType == 'application/pdf' ||
         shared.mimeType.contains('wordprocessingml') ||
         shared.mimeType == 'application/msword' ||
         shared.mimeType.contains('presentationml') ||
@@ -81,9 +82,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         .importSharedMedia(shared);
     if (!mounted || imported == null) return;
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const SmartMediaManagerScreen(),
-      ),
+      MaterialPageRoute<void>(builder: (_) => const SmartMediaManagerScreen()),
     );
   }
 
@@ -120,10 +119,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ];
 
     return AppScaffold(
-      body: IndexedStack(
-        index: _tabIndex,
-        children: pages,
-      ),
+      body: IndexedStack(index: _tabIndex, children: pages),
       bottomNavigationBar: AppBottomNavigation(
         currentIndex: _tabIndex,
         onTap: (idx) => setState(() => _tabIndex = idx),
@@ -140,20 +136,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         final journey = _controller.journey;
         final ringing = journey?.status == JourneyStatus.ringing;
 
-        final visibleUtilities =
-            UtilityCatalog.all.where((u) => u.matches(_searchQuery)).toList();
+        final visibleUtilities = UtilityCatalog.all
+            .where((u) => u.matches(_searchQuery))
+            .toList();
 
         String? cardSubtitle(String id) => switch (id) {
-              UtilityIds.destinationAlarm => journey == null
-                  ? null
-                  : (ringing ? 'Ringing!' : 'Journey active'),
-              UtilityIds.expenseGroups =>
-                '${utilState.expenseGroups.length} group(s)',
-              UtilityIds.voiceNotes => utilState.voiceNotes.isEmpty
-                  ? null
-                  : '${utilState.voiceNotes.length} note(s)',
-              _ => null,
-            };
+          UtilityIds.destinationAlarm =>
+            journey == null ? null : (ringing ? 'Ringing!' : 'Journey active'),
+          UtilityIds.expenseGroups =>
+            '${utilState.expenseGroups.length} group(s)',
+          UtilityIds.voiceNotes =>
+            utilState.voiceNotes.isEmpty
+                ? null
+                : '${utilState.voiceNotes.length} note(s)',
+          UtilityIds.quickNotes =>
+            utilState.quickNotes.isEmpty
+                ? null
+                : '${utilState.quickNotes.length} saved',
+          UtilityIds.smartReminders =>
+            utilState.reminders.isEmpty
+                ? null
+                : '${utilState.reminders.length} scheduled',
+          _ => null,
+        };
 
         return ListView(
           padding: const EdgeInsets.all(AppSpacing.md),
@@ -187,8 +192,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 isAlert: ringing,
                 trailing: FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor:
-                        ringing ? AppColors.error : AppColors.forestGreen,
+                    backgroundColor: ringing
+                        ? AppColors.error
+                        : AppColors.forestGreen,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
                       vertical: 8,
@@ -217,7 +223,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             if (visibleUtilities.isEmpty)
               const StatusCard(
                 title: 'No utilities matched',
-                statusText: 'Try searching for alarm, video, audio, or expense.',
+                statusText:
+                    'Try searching for alarm, video, audio, or expense.',
                 icon: Icons.search_off_rounded,
               )
             else
@@ -230,7 +237,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         icon: u.icon,
                         useTerracottaAccent: u.useTerracotta,
                         isActive:
-                            u.id == UtilityIds.destinationAlarm && journey != null,
+                            u.id == UtilityIds.destinationAlarm &&
+                            journey != null,
                         onTap: () => openUtilityScreen(
                           context,
                           utility: u,

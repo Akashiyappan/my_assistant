@@ -1,0 +1,187 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../platform/reminder_notifications.dart';
+import '../../theme/app_theme.dart';
+import '../components/components.dart';
+import '../utilities/utilities_provider.dart';
+
+class RemindersScreen extends ConsumerStatefulWidget {
+  const RemindersScreen({super.key});
+
+  @override
+  ConsumerState<RemindersScreen> createState() => _RemindersScreenState();
+}
+
+class _RemindersScreenState extends ConsumerState<RemindersScreen> {
+  final _titleController = TextEditingController();
+  late DateTime _selectedDate;
+  late TimeOfDay _selectedTime;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = DateTime.now().add(const Duration(minutes: 15));
+    _selectedDate = DateUtils.dateOnly(initial);
+    _selectedTime = TimeOfDay.fromDateTime(initial);
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    super.dispose();
+  }
+
+  DateTime get _scheduledAt => DateTime(
+    _selectedDate.year,
+    _selectedDate.month,
+    _selectedDate.day,
+    _selectedTime.hour,
+    _selectedTime.minute,
+  );
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _selectedTime,
+    );
+    if (picked != null && mounted) setState(() => _selectedTime = picked);
+  }
+
+  Future<void> _addReminder() async {
+    final title = _titleController.text.trim();
+    if (title.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Add a title for this reminder.')),
+      );
+      return;
+    }
+    if (!_scheduledAt.isAfter(DateTime.now())) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Choose a future date and time.')),
+      );
+      return;
+    }
+
+    setState(() => _saving = true);
+    final reminder = ref
+        .read(utilitiesProvider.notifier)
+        .addReminder(title, _scheduledAt);
+    var scheduled = false;
+    try {
+      scheduled = await ReminderNotifications.instance.schedule(
+        id: reminder.id,
+        title: reminder.title,
+        scheduledAt: reminder.scheduledAt,
+      );
+    } catch (_) {
+      scheduled = false;
+    }
+    if (!mounted) return;
+    setState(() => _saving = false);
+    _titleController.clear();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          scheduled
+              ? 'Reminder set for ${_formatDateTime(reminder.scheduledAt)}.'
+              : 'Reminder saved, but notifications are unavailable. Check notification permission.',
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reminders = ref.watch(utilitiesProvider).reminders;
+    final notifier = ref.read(utilitiesProvider.notifier);
+    return AppScaffold(
+      body: ListView(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        children: [
+          const AppHeader(
+            title: 'Smart Reminders',
+            subtitle: 'Put a date and time on it',
+            showBackButton: true,
+          ),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: _titleController,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(
+                      labelText: 'What should we remind you about?',
+                      prefixIcon: Icon(Icons.notifications_active_outlined),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  CalendarDatePicker(
+                    initialDate: _selectedDate,
+                    firstDate: DateUtils.dateOnly(DateTime.now()),
+                    lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
+                    onDateChanged: (date) => setState(() {
+                      _selectedDate = DateUtils.dateOnly(date);
+                    }),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _pickTime,
+                    icon: const Icon(Icons.schedule_rounded),
+                    label: Text('Time · ${_selectedTime.format(context)}'),
+                  ),
+                  const SizedBox(height: 12),
+                  PrimaryButton(
+                    label: _saving ? 'Setting reminder…' : 'Set Reminder',
+                    icon: Icons.alarm_add_rounded,
+                    onPressed: _saving ? null : _addReminder,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          SectionHeader(title: 'Your reminders (${reminders.length})'),
+          if (reminders.isEmpty)
+            const StatusCard(
+              title: 'No reminders yet',
+              statusText: 'Choose a date and time above to schedule one.',
+              icon: Icons.event_available_outlined,
+            )
+          else
+            ...reminders.map(
+              (reminder) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Card(
+                  child: ListTile(
+                    leading: const Icon(
+                      Icons.notifications_active_outlined,
+                      color: AppColors.forestGreen,
+                    ),
+                    title: Text(reminder.title),
+                    subtitle: Text(_formatDateTime(reminder.scheduledAt)),
+                    trailing: IconButton(
+                      tooltip: 'Delete reminder',
+                      onPressed: () => notifier.deleteReminder(reminder.id),
+                      icon: const Icon(Icons.delete_outline_rounded),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+String _formatDateTime(DateTime value) {
+  final local = value.toLocal();
+  final hour = local.hour % 12 == 0 ? 12 : local.hour % 12;
+  final minute = local.minute.toString().padLeft(2, '0');
+  final period = local.hour < 12 ? 'AM' : 'PM';
+  return '${local.month}/${local.day}/${local.year} · $hour:$minute $period';
+}

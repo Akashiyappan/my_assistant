@@ -9,7 +9,7 @@ enum UtilityCategory {
   final String label;
 }
 
-/// Stable identifiers for the 5 utilities in My Assistant.
+/// Stable identifiers for the utilities in My Assistant.
 abstract final class UtilityIds {
   static const String destinationAlarm = 'destination_alarm';
   static const String videoToAudio = 'video_to_audio';
@@ -17,6 +17,9 @@ abstract final class UtilityIds {
   static const String voiceNotes = 'voice_notes';
   static const String expenseGroups = 'expense_groups';
   static const String documentReader = 'document_reader';
+  static const String smartReminders = 'smart_reminders';
+  static const String quickNotes = 'quick_notes';
+  static const String speedometer = 'speedometer';
 }
 
 class UtilityDescriptor {
@@ -60,6 +63,14 @@ abstract final class UtilityCatalog {
       keywords: ['gps', 'travel', 'journey', 'wake', 'alarm'],
     ),
     UtilityDescriptor(
+      id: UtilityIds.speedometer,
+      title: 'GPS Speedometer',
+      description: 'See your live speed from GPS in km/h or mph.',
+      category: UtilityCategory.travel,
+      icon: Icons.speed_rounded,
+      keywords: ['gps', 'speed', 'speedometer', 'kmh', 'mph', 'driving'],
+    ),
+    UtilityDescriptor(
       id: UtilityIds.videoToAudio,
       title: 'Video to Audio Extractor',
       description: 'Extract MP3, AAC, M4A, WAV or OGG audio from videos.',
@@ -84,6 +95,22 @@ abstract final class UtilityCatalog {
       icon: Icons.mic_none_rounded,
       useTerracotta: true,
       keywords: ['voice', 'notes', 'memo', 'audio'],
+    ),
+    UtilityDescriptor(
+      id: UtilityIds.quickNotes,
+      title: 'Quick Notes',
+      description: 'Write, pin, edit and find your saved thoughts.',
+      category: UtilityCategory.productivity,
+      icon: Icons.sticky_note_2_outlined,
+      keywords: ['quick', 'notes', 'memo', 'text', 'checklist'],
+    ),
+    UtilityDescriptor(
+      id: UtilityIds.smartReminders,
+      title: 'Smart Reminders',
+      description: 'Schedule a notification for a date and time.',
+      category: UtilityCategory.productivity,
+      icon: Icons.event_available_outlined,
+      keywords: ['calendar', 'reminder', 'alarm', 'schedule', 'date', 'time'],
     ),
     UtilityDescriptor(
       id: UtilityIds.expenseGroups,

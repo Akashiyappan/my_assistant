@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../platform/firebase_state_store.dart';
 import '../../theme/app_theme.dart';
 import '../components/components.dart';
 import '../utilities/utilities_provider.dart';
@@ -44,7 +45,7 @@ class _ExpenseGroupsScreenState extends ConsumerState<ExpenseGroupsScreen> {
     }
   }
 
-  void _addExpense(String groupId) {
+  Future<void> _addExpense(String groupId) async {
     final title = _titleCtrl.text.trim();
     final amount = double.tryParse(_amountCtrl.text.trim());
     if (title.isEmpty || amount == null || amount <= 0) {
@@ -54,7 +55,7 @@ class _ExpenseGroupsScreenState extends ConsumerState<ExpenseGroupsScreen> {
       return;
     }
 
-    ref.read(utilitiesProvider.notifier).addExpense(
+    final backedUp = await ref.read(utilitiesProvider.notifier).addExpense(
           groupId: groupId,
           title: title,
           amount: amount,
@@ -63,6 +64,16 @@ class _ExpenseGroupsScreenState extends ConsumerState<ExpenseGroupsScreen> {
     _titleCtrl.clear();
     _amountCtrl.clear();
     _paidByCtrl.clear();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(backedUp
+              ? 'Expense saved and backed up to Firebase.'
+              : 'Expense saved on this device. Firebase backup failed: '
+                  '${FirebaseStateStore.instance.lastWriteError ?? 'Unknown error'}'),
+        ),
+      );
+    }
   }
 
   @override

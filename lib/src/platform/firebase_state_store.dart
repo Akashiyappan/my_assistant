@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 
 /// Per-install cloud backup for structured utility data.
 ///
@@ -11,6 +12,8 @@ class FirebaseStateStore {
 
   static final FirebaseStateStore instance = FirebaseStateStore._();
   static Future<void> _writeQueue = Future<void>.value();
+
+  String? lastWriteError;
 
   Future<({bool available, Map<String, dynamic>? data})> read() async {
     return readDocument('utilities');
@@ -39,22 +42,31 @@ class FirebaseStateStore {
     }
   }
 
-  Future<void> write(Map<String, dynamic> data) async {
-    await writeDocument('utilities', data);
+  Future<bool> write(Map<String, dynamic> data) async {
+    return writeDocument('utilities', data);
   }
 
-  Future<void> writeLastDestination(Map<String, dynamic> data) {
-    return writeDocument('last_destination', data);
+  Future<void> writeLastDestination(Map<String, dynamic> data) async {
+    await writeDocument('last_destination', data);
   }
 
-  Future<void> writeDocument(
+  Future<bool> writeDocument(
     String documentId,
     Map<String, dynamic> data,
   ) async {
-    if (Firebase.apps.isEmpty) return;
+    lastWriteError = null;
+    if (Firebase.apps.isEmpty) {
+      lastWriteError = 'Firebase is not initialized.';
+      debugPrint('Firebase backup skipped: $lastWriteError');
+      return false;
+    }
     try {
       final user = await _currentUser();
-      if (user == null) return;
+      if (user == null) {
+        lastWriteError = 'Firebase sign-in returned no user.';
+        debugPrint('Firebase backup failed: $lastWriteError');
+        return false;
+      }
       final reference = FirebaseFirestore.instance
           .collection('users')
           .doc(user.uid)
@@ -68,9 +80,25 @@ class FirebaseStateStore {
               }));
       _writeQueue = write;
       await write;
-    } catch (_) {
-      // Local preferences remain the source of truth when offline or when
-      // Firebase Auth / Firestore has not yet been enabled in the project.
+      return true;
+    } catch (error) {
+      if (error is FirebaseAuthException &&
+          (error.code == 'operation-not-allowed' ||
+              error.code == 'configuration-not-found' ||
+              error.message?.contains('CONFIGURATION_NOT_FOUND') == true)) {
+        lastWriteError =
+            'Anonymous sign-in is not enabled. In Firebase Console, open '
+            'Authentication > Sign-in method and enable Anonymous.';
+      } else if (error is FirebaseException &&
+          error.code == 'permission-denied') {
+        lastWriteError =
+            'Firestore denied the write. Deploy firestore.rules and check '
+            'that they allow the signed-in user to write their app_state.';
+      } else {
+        lastWriteError = error.toString();
+      }
+      debugPrint('Firebase backup failed: $error');
+      return false;
     }
   }
 
@@ -79,8 +107,9 @@ class FirebaseStateStore {
     if (auth.currentUser != null) return auth.currentUser;
     try {
       return (await auth.signInAnonymously()).user;
-    } catch (_) {
-      return null;
+    } catch (error) {
+      debugPrint('Firebase anonymous sign-in failed: $error');
+      rethrow;
     }
   }
 }
