@@ -1,7 +1,7 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -10,7 +10,10 @@ import '../../theme/app_theme.dart';
 import '../components/components.dart';
 import '../utilities/utilities_provider.dart';
 
-/// Expense Calculator with Groups, per-group totals, and per-person split.
+enum _ExpenseDateFilter { all, day, week, month, year, range }
+
+/// Expense Tracker with root-level date filtering (All, Day, Week, Month, Year,
+/// Date Range), group-first expense list, date tags, and per-person split.
 class ExpenseGroupsScreen extends ConsumerStatefulWidget {
   const ExpenseGroupsScreen({super.key});
 
@@ -20,12 +23,49 @@ class ExpenseGroupsScreen extends ConsumerStatefulWidget {
 }
 
 class _ExpenseGroupsScreenState extends ConsumerState<ExpenseGroupsScreen> {
+  static const List<String> _monthShort = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  static const List<String> _monthFull = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+
   final _titleCtrl = TextEditingController();
   final _amountCtrl = TextEditingController();
   final _paidByCtrl = TextEditingController();
   final _participantsCtrl = TextEditingController();
+  final _addSectionKey = GlobalKey();
 
   String? _selectedGroupId;
+  _ExpenseDateFilter _dateFilter = _ExpenseDateFilter.all;
+  DateTime _selectedDay = DateUtils.dateOnly(DateTime.now());
+  DateTime _selectedWeekAnchor = DateUtils.dateOnly(DateTime.now());
+  int _selectedMonth = DateTime.now().month;
+  int _selectedYear = DateTime.now().year;
+  DateTimeRange? _selectedRange;
 
   @override
   void dispose() {
@@ -34,6 +74,13 @@ class _ExpenseGroupsScreenState extends ConsumerState<ExpenseGroupsScreen> {
     _paidByCtrl.dispose();
     _participantsCtrl.dispose();
     super.dispose();
+  }
+
+  DateTimeRange _weekRangeFor(DateTime anchor) {
+    final day = DateUtils.dateOnly(anchor);
+    final start = day.subtract(Duration(days: day.weekday - 1));
+    final end = start.add(const Duration(days: 6));
+    return DateTimeRange(start: start, end: end);
   }
 
   Future<void> _showCreateGroupDialog() async {
@@ -103,6 +150,217 @@ class _ExpenseGroupsScreenState extends ConsumerState<ExpenseGroupsScreen> {
     }
   }
 
+  Future<void> _pickDay() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDay,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _selectedDay = DateUtils.dateOnly(picked);
+        _dateFilter = _ExpenseDateFilter.day;
+      });
+    }
+  }
+
+  Future<void> _pickWeek() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedWeekAnchor,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+      helpText: 'Pick any day in the week',
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _selectedWeekAnchor = DateUtils.dateOnly(picked);
+        _dateFilter = _ExpenseDateFilter.week;
+      });
+    }
+  }
+
+  Future<void> _pickMonth() async {
+    var tempYear = _selectedYear;
+    var tempMonth = _selectedMonth;
+
+    final result = await showDialog<(int, int)>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Filter by Month'),
+          content: SizedBox(
+            width: 310,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    IconButton(
+                      tooltip: 'Previous year',
+                      onPressed: () => setDialogState(() => tempYear--),
+                      icon: const Icon(Icons.chevron_left_rounded),
+                    ),
+                    Text(
+                      '$tempYear',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    IconButton(
+                      tooltip: 'Next year',
+                      onPressed: () => setDialogState(() => tempYear++),
+                      icon: const Icon(Icons.chevron_right_rounded),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: List.generate(12, (idx) {
+                    final month = idx + 1;
+                    final selected = month == tempMonth;
+                    return ChoiceChip(
+                      label: Text(_monthShort[idx]),
+                      selected: selected,
+                      onSelected: (_) =>
+                          setDialogState(() => tempMonth = month),
+                    );
+                  }),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, (tempYear, tempMonth)),
+              child: const Text('Apply'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result != null && mounted) {
+      setState(() {
+        _selectedYear = result.$1;
+        _selectedMonth = result.$2;
+        _dateFilter = _ExpenseDateFilter.month;
+      });
+    }
+  }
+
+  Future<void> _pickYear(List<ExpenseEntry> allExpenses) async {
+    final nowYear = DateTime.now().year;
+    final years = <int>{
+      nowYear - 2,
+      nowYear - 1,
+      nowYear,
+      nowYear + 1,
+      ...allExpenses.map((e) => e.createdAt.toLocal().year),
+    }.toList()..sort((a, b) => b.compareTo(a));
+
+    final picked = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Filter by Year'),
+        children: years
+            .map(
+              (year) => ListTile(
+                title: Text(
+                  '$year',
+                  style: TextStyle(
+                    fontWeight: year == _selectedYear
+                        ? FontWeight.w700
+                        : FontWeight.w500,
+                  ),
+                ),
+                trailing: year == _selectedYear
+                    ? Icon(
+                        Icons.check_circle_rounded,
+                        color: dialogContext.accentColor,
+                      )
+                    : null,
+                onTap: () => Navigator.pop(dialogContext, year),
+              ),
+            )
+            .toList(),
+      ),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _selectedYear = picked;
+        _dateFilter = _ExpenseDateFilter.year;
+      });
+    }
+  }
+
+  Future<void> _pickDateRange() async {
+    final now = DateUtils.dateOnly(DateTime.now());
+    final initial = _selectedRange ??
+        DateTimeRange(
+          start: DateTime(now.year, now.month, 1),
+          end: now,
+        );
+    final picked = await showDateRangePicker(
+      context: context,
+      initialDateRange: initial,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+      helpText: 'Select start and end date',
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _selectedRange = DateTimeRange(
+          start: DateUtils.dateOnly(picked.start),
+          end: DateUtils.dateOnly(picked.end),
+        );
+        _dateFilter = _ExpenseDateFilter.range;
+      });
+    }
+  }
+
+  List<ExpenseEntry> _applyDateFilter(List<ExpenseEntry> expenses) {
+    final week = _weekRangeFor(_selectedWeekAnchor);
+    return expenses.where((entry) {
+      final localDate = DateUtils.dateOnly(entry.createdAt.toLocal());
+      return switch (_dateFilter) {
+        _ExpenseDateFilter.all => true,
+        _ExpenseDateFilter.day => localDate == _selectedDay,
+        _ExpenseDateFilter.week =>
+          !localDate.isBefore(week.start) && !localDate.isAfter(week.end),
+        _ExpenseDateFilter.month =>
+          localDate.year == _selectedYear && localDate.month == _selectedMonth,
+        _ExpenseDateFilter.year => localDate.year == _selectedYear,
+        _ExpenseDateFilter.range =>
+          _selectedRange == null ||
+              (!localDate.isBefore(DateUtils.dateOnly(_selectedRange!.start)) &&
+                  !localDate.isAfter(DateUtils.dateOnly(_selectedRange!.end))),
+      };
+    }).toList();
+  }
+
+  String _activeFilterSummary() {
+    final week = _weekRangeFor(_selectedWeekAnchor);
+    return switch (_dateFilter) {
+      _ExpenseDateFilter.all => 'All dates',
+      _ExpenseDateFilter.day => _fmtDateTag(_selectedDay),
+      _ExpenseDateFilter.week =>
+        '${_fmtDateTag(week.start)} – ${_fmtDateTag(week.end)}',
+      _ExpenseDateFilter.month =>
+        '${_monthFull[_selectedMonth - 1]} $_selectedYear',
+      _ExpenseDateFilter.year => 'Year $_selectedYear',
+      _ExpenseDateFilter.range =>
+        _selectedRange == null
+            ? 'Custom range'
+            : '${_fmtDateTag(_selectedRange!.start)} – ${_fmtDateTag(_selectedRange!.end)}',
+    };
+  }
+
   Future<void> _exportCsv(List<ExpenseEntry> expenses, String groupName) async {
     String quote(String value) => '"${value.replaceAll('"', '""')}"';
     final rows = <List<String>>[
@@ -133,6 +391,17 @@ class _ExpenseGroupsScreenState extends ConsumerState<ExpenseGroupsScreen> {
     );
   }
 
+  void _scrollToAddForm() {
+    final ctx = _addSectionKey.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(
+        ctx,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(utilitiesProvider);
@@ -141,11 +410,22 @@ class _ExpenseGroupsScreenState extends ConsumerState<ExpenseGroupsScreen> {
     final activeGroup =
         groups.where((g) => g.id == _selectedGroupId).firstOrNull ??
         groups.first;
-    final groupExpenses = state.expenses
+
+    // Root-level date filter applied across all application expense data
+    final rootFilteredExpenses = _applyDateFilter(state.expenses);
+    final rootFilteredTotal = rootFilteredExpenses.fold<double>(
+      0,
+      (sum, item) => sum + item.amount,
+    );
+    final groupExpenses = rootFilteredExpenses
         .where((e) => e.groupId == activeGroup.id)
         .toList();
-    final groupTotal = state.totalForGroup(activeGroup.id);
+    final groupTotal = groupExpenses.fold<double>(
+      0,
+      (sum, item) => sum + item.amount,
+    );
     final perPerson = groupTotal / activeGroup.memberCount;
+
     final balances = <String, double>{};
     for (final expense in groupExpenses) {
       final members = expense.participants.isEmpty
@@ -206,40 +486,227 @@ class _ExpenseGroupsScreenState extends ConsumerState<ExpenseGroupsScreen> {
         padding: const EdgeInsets.all(AppSpacing.page),
         children: [
           AppHeader(
-            title: 'Expense Calculator',
-            subtitle: 'Groups & Split Totals',
+            title: 'Expense Tracker',
+            subtitle: 'Track your expenses and manage your budget.',
+            leadingIcon: Icons.account_balance_wallet_rounded,
+            leadingColor: AppColors.mintTeal,
             showBackButton: true,
             trailingIcon: Icons.group_add_outlined,
             trailingTooltip: 'New Group',
             onTrailingTap: _showCreateGroupDialog,
           ),
 
-          // Grand total overview
-          StatusCard(
-            title: 'All Groups Total',
-            statusText:
-                '${state.grandTotalExpenses.toStringAsFixed(2)} across ${groups.length} group(s)',
-            icon: Icons.account_balance_wallet_outlined,
-            useTerracotta: true,
+          // Root-level Date Filter Bar (All / Day / Week / Month / Year / Date Range)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                ChoiceChip(
+                  label: const Text('All'),
+                  selected: _dateFilter == _ExpenseDateFilter.all,
+                  onSelected: (_) =>
+                      setState(() => _dateFilter = _ExpenseDateFilter.all),
+                ),
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  label: Text(
+                    _dateFilter == _ExpenseDateFilter.day
+                        ? 'Day: ${_fmtDateTag(_selectedDay)}'
+                        : 'Day',
+                  ),
+                  selected: _dateFilter == _ExpenseDateFilter.day,
+                  onSelected: (_) {
+                    if (_dateFilter == _ExpenseDateFilter.day) {
+                      _pickDay();
+                    } else {
+                      setState(() => _dateFilter = _ExpenseDateFilter.day);
+                    }
+                  },
+                ),
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  label: const Text('Week'),
+                  selected: _dateFilter == _ExpenseDateFilter.week,
+                  onSelected: (_) {
+                    if (_dateFilter == _ExpenseDateFilter.week) {
+                      _pickWeek();
+                    } else {
+                      setState(() => _dateFilter = _ExpenseDateFilter.week);
+                    }
+                  },
+                ),
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  label: Text(
+                    _dateFilter == _ExpenseDateFilter.month
+                        ? 'Month: ${_monthShort[_selectedMonth - 1]} $_selectedYear'
+                        : 'Month',
+                  ),
+                  selected: _dateFilter == _ExpenseDateFilter.month,
+                  onSelected: (_) {
+                    if (_dateFilter == _ExpenseDateFilter.month) {
+                      _pickMonth();
+                    } else {
+                      setState(() => _dateFilter = _ExpenseDateFilter.month);
+                    }
+                  },
+                ),
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  label: Text(
+                    _dateFilter == _ExpenseDateFilter.year
+                        ? 'Year: $_selectedYear'
+                        : 'Year',
+                  ),
+                  selected: _dateFilter == _ExpenseDateFilter.year,
+                  onSelected: (_) {
+                    if (_dateFilter == _ExpenseDateFilter.year) {
+                      _pickYear(state.expenses);
+                    } else {
+                      setState(() => _dateFilter = _ExpenseDateFilter.year);
+                    }
+                  },
+                ),
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  label: const Text('Date Range'),
+                  selected: _dateFilter == _ExpenseDateFilter.range,
+                  onSelected: (_) => _pickDateRange(),
+                ),
+              ],
+            ),
           ),
-          if (settlements.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.md),
-            const SectionHeader(title: 'Settle up'),
-            Card(
-              child: Column(
-                children: settlements
-                    .map(
-                      (entry) => ListTile(
-                        dense: true,
-                        leading: const Icon(Icons.call_made),
-                        title: Text('${entry.from} pays ${entry.to}'),
-                        trailing: Text(entry.amount.toStringAsFixed(2)),
-                      ),
-                    )
-                    .toList(),
+
+          if (_dateFilter != _ExpenseDateFilter.all) ...[
+            const SizedBox(height: 10),
+            PremiumSurface(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              borderColor: context.accentColor.withValues(alpha: 0.25),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.date_range_rounded,
+                    size: 18,
+                    color: context.accentColor,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _activeFilterSummary(),
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        Text(
+                          '${rootFilteredExpenses.length} expense(s) across ${groups.length} group(s)',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: switch (_dateFilter) {
+                      _ExpenseDateFilter.day => _pickDay,
+                      _ExpenseDateFilter.week => _pickWeek,
+                      _ExpenseDateFilter.month => _pickMonth,
+                      _ExpenseDateFilter.year =>
+                        () => _pickYear(state.expenses),
+                      _ExpenseDateFilter.range => _pickDateRange,
+                      _ExpenseDateFilter.all => null,
+                    },
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text('Change'),
+                  ),
+                  IconButton(
+                    tooltip: 'Clear date filter',
+                    onPressed: () =>
+                        setState(() => _dateFilter = _ExpenseDateFilter.all),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 18,
+                      color: context.textSecondary,
+                    ),
+                    constraints: const BoxConstraints(),
+                    padding: const EdgeInsets.all(4),
+                  ),
+                ],
               ),
             ),
           ],
+          const SizedBox(height: AppSpacing.md),
+
+          // Hero Total Spent Card (reflects root-level date filter)
+          PremiumSurface(
+            padding: const EdgeInsets.all(18),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '₹ ${rootFilteredTotal.toStringAsFixed(0)}',
+                        style: Theme.of(context).textTheme.headlineMedium
+                            ?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.6,
+                            ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        _dateFilter == _ExpenseDateFilter.all
+                            ? 'Total Spent • ${groups.length} group(s)'
+                            : 'Total Spent (${_activeFilterSummary()})',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  width: 62,
+                  height: 62,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.mintTeal.withValues(alpha: 0.22),
+                        blurRadius: 14,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: Image.asset(
+                      AppAssets.expenseWalletHero,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Container(
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: AppColors.expenseGradient,
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.account_balance_wallet_rounded,
+                          color: Colors.white,
+                          size: 28,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: AppSpacing.md),
 
           // Group selector chips
@@ -270,6 +737,7 @@ class _ExpenseGroupsScreenState extends ConsumerState<ExpenseGroupsScreen> {
                 ? 'Total: ${groupTotal.toStringAsFixed(2)} • Split (${activeGroup.memberCount}): ${perPerson.toStringAsFixed(2)} each'
                 : 'Group Total: ${groupTotal.toStringAsFixed(2)}',
             icon: Icons.groups_outlined,
+            accentOverride: AppColors.mintTeal,
             trailing: groups.length > 1
                 ? IconButton(
                     tooltip: 'Delete group',
@@ -277,7 +745,8 @@ class _ExpenseGroupsScreenState extends ConsumerState<ExpenseGroupsScreen> {
                       final ok = await CustomDialog.showConfirmation(
                         context,
                         title: 'Delete "${activeGroup.name}"?',
-                        message: 'This will remove the group and all expenses inside it.',
+                        message:
+                            'This will remove the group and all expenses inside it.',
                         confirmLabel: 'Delete',
                         isDestructive: true,
                       );
@@ -293,7 +762,99 @@ class _ExpenseGroupsScreenState extends ConsumerState<ExpenseGroupsScreen> {
                   )
                 : null,
           ),
-          if (groupExpenses.isNotEmpty)
+          const SizedBox(height: AppSpacing.md),
+
+          // Selected Group's Expenses (shown immediately when clicking any group)
+          SectionHeader(
+            title: '${activeGroup.name} Expenses (${groupExpenses.length})',
+            actionLabel: 'Add new',
+            onAction: _scrollToAddForm,
+          ),
+          if (groupExpenses.isEmpty)
+            StatusCard(
+              title: _dateFilter == _ExpenseDateFilter.all
+                  ? 'No expenses in ${activeGroup.name} yet'
+                  : 'No expenses in ${activeGroup.name} for this period',
+              statusText: _dateFilter == _ExpenseDateFilter.all
+                  ? 'Add an expense below to calculate totals and splits.'
+                  : 'Try another Day, Week, Month, Year, Range, or tap All.',
+              icon: Icons.receipt_long_outlined,
+              accentOverride: AppColors.mintTeal,
+            )
+          else ...[
+            ...groupExpenses.map((item) {
+              final visual = _categoryVisual(item.title);
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: PremiumSurface(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: visual.color.withValues(alpha: 0.14),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(visual.icon, color: visual.color, size: 22),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                            const SizedBox(height: 5),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                _ExpenseDateTag(
+                                  label: _fmtDateTag(item.createdAt),
+                                ),
+                                Text(
+                                  item.paidBy.isEmpty
+                                      ? _fmtTimeOnly(item.createdAt)
+                                      : 'Paid by ${item.paidBy} • ${_fmtTimeOnly(item.createdAt)}',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '₹ ${item.amount.toStringAsFixed(0)}',
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Delete expense',
+                        onPressed: () => notifier.deleteExpense(item.id),
+                        icon: Icon(
+                          Icons.delete_outline_rounded,
+                          color: context.textSecondary,
+                          size: 20,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
             Align(
               alignment: Alignment.centerRight,
               child: TextButton.icon(
@@ -302,10 +863,37 @@ class _ExpenseGroupsScreenState extends ConsumerState<ExpenseGroupsScreen> {
                 label: const Text('Export expenses CSV'),
               ),
             ),
+          ],
+
+          if (settlements.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.md),
+            const SectionHeader(title: 'Settle up'),
+            PremiumSurface(
+              child: Column(
+                children: settlements
+                    .map(
+                      (entry) => ListTile(
+                        dense: true,
+                        leading: Icon(
+                          Icons.call_made_rounded,
+                          color: context.accentColor,
+                        ),
+                        title: Text('${entry.from} pays ${entry.to}'),
+                        trailing: Text(
+                          '₹ ${entry.amount.toStringAsFixed(2)}',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpacing.md),
 
           // Add Expense Form
           Card(
+            key: _addSectionKey,
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.md),
               child: Column(
@@ -320,7 +908,7 @@ class _ExpenseGroupsScreenState extends ConsumerState<ExpenseGroupsScreen> {
                     controller: _titleCtrl,
                     decoration: const InputDecoration(
                       labelText: 'Expense title',
-                      hintText: 'e.g. Dinner, Cab, Groceries',
+                      hintText: 'e.g. Food, Travel, Cab, Groceries',
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -332,6 +920,11 @@ class _ExpenseGroupsScreenState extends ConsumerState<ExpenseGroupsScreen> {
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                              RegExp(r'^\d*\.?\d*'),
+                            ),
+                          ],
                           decoration: const InputDecoration(
                             labelText: 'Amount',
                             hintText: '0.00',
@@ -362,67 +955,102 @@ class _ExpenseGroupsScreenState extends ConsumerState<ExpenseGroupsScreen> {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 12),
-                  PrimaryButton(
-                    label: 'Add Expense',
-                    icon: Icons.add_rounded,
-                    onPressed: () => _addExpense(activeGroup.id),
+                  const SizedBox(height: 14),
+                  ListenableBuilder(
+                    listenable: Listenable.merge([_titleCtrl, _amountCtrl]),
+                    builder: (context, _) {
+                      final hasTitle = _titleCtrl.text.trim().isNotEmpty;
+                      final amount = double.tryParse(_amountCtrl.text.trim());
+                      final canAdd = hasTitle && amount != null && amount > 0;
+                      return PrimaryButton(
+                        label: 'Add Expense',
+                        icon: Icons.add_rounded,
+                        onPressed: canAdd
+                            ? () => _addExpense(activeGroup.id)
+                            : null,
+                      );
+                    },
                   ),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: AppSpacing.lg),
+        ],
+      ),
+    );
+  }
 
-          SectionHeader(
-            title: '${activeGroup.name} Expenses (${groupExpenses.length})',
+  ({IconData icon, Color color}) _categoryVisual(String title) {
+    final t = title.toLowerCase();
+    if (t.contains('food') ||
+        t.contains('dinner') ||
+        t.contains('lunch') ||
+        t.contains('coffee') ||
+        t.contains('snack')) {
+      return (icon: Icons.restaurant_rounded, color: AppColors.peachAmber);
+    }
+    if (t.contains('travel') ||
+        t.contains('cab') ||
+        t.contains('bus') ||
+        t.contains('train') ||
+        t.contains('flight') ||
+        t.contains('fuel')) {
+      return (icon: Icons.directions_bus_rounded, color: AppColors.mintTeal);
+    }
+    if (t.contains('hotel') || t.contains('stay') || t.contains('rent')) {
+      return (icon: Icons.hotel_rounded, color: AppColors.skyViolet);
+    }
+    return (icon: Icons.receipt_long_rounded, color: AppColors.skyBlue);
+  }
+
+  String _fmtDateTag(DateTime dt) {
+    final local = dt.toLocal();
+    return '${_monthShort[local.month - 1]} ${local.day}, ${local.year}';
+  }
+
+  String _fmtTimeOnly(DateTime dt) {
+    final local = dt.toLocal();
+    final hh = local.hour % 12 == 0 ? 12 : local.hour % 12;
+    final mm = local.minute.toString().padLeft(2, '0');
+    final period = local.hour < 12 ? 'AM' : 'PM';
+    return '$hh:$mm $period';
+  }
+}
+
+class _ExpenseDateTag extends StatelessWidget {
+  const _ExpenseDateTag({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: context.accentColor.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: context.accentColor.withValues(alpha: 0.22),
+          width: 0.8,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.calendar_today_rounded,
+            size: 11,
+            color: context.accentColor,
           ),
-          if (groupExpenses.isEmpty)
-            const StatusCard(
-              title: 'No expenses in this group yet',
-              statusText:
-                  'Add an expense above to calculate totals and splits.',
-              icon: Icons.receipt_long_outlined,
-            )
-          else
-            ...groupExpenses.map(
-              (item) => Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Card(
-                  child: ListTile(
-                    leading: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: AppColors.terracotta.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(
-                        Icons.receipt_outlined,
-                        color: AppColors.burntOrange,
-                      ),
-                    ),
-                    title: Text(
-                      item.title,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Text(
-                      item.paidBy.isEmpty
-                          ? item.amount.toStringAsFixed(2)
-                          : '${item.amount.toStringAsFixed(2)} • Paid by ${item.paidBy}',
-                    ),
-                    trailing: IconButton(
-                      tooltip: 'Delete expense',
-                      onPressed: () => notifier.deleteExpense(item.id),
-                      icon: const Icon(
-                        Icons.delete_outline_rounded,
-                        color: AppColors.mutedText,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              color: context.accentColor,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
             ),
+          ),
         ],
       ),
     );
@@ -471,6 +1099,7 @@ class _NewGroupDialogState extends State<_NewGroupDialog> {
             TextField(
               controller: _membersCtrl,
               keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: const InputDecoration(
                 labelText: 'Members (for split)',
                 hintText: '1',

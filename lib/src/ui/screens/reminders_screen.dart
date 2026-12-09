@@ -114,125 +114,123 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
         children: [
           const AppHeader(
             title: 'Smart Reminders',
-            subtitle: 'Put a date and time on it',
+            subtitle: 'Schedule timely alerts with custom vibration.',
+            leadingIcon: Icons.alarm_rounded,
+            leadingColor: AppColors.skyVioletLight,
             showBackButton: true,
           ),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextField(
-                    controller: _titleController,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(
-                      labelText: 'What should we remind you about?',
-                      prefixIcon: Icon(Icons.notifications_active_outlined),
+          PremiumSurface(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: _titleController,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'What should we remind you about?',
+                    prefixIcon: Icon(Icons.notifications_active_outlined),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                CalendarDatePicker(
+                  initialDate: _selectedDate,
+                  firstDate: DateUtils.dateOnly(DateTime.now()),
+                  lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
+                  onDateChanged: (date) => setState(() {
+                    _selectedDate = DateUtils.dateOnly(date);
+                  }),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _pickTime,
+                  icon: const Icon(Icons.schedule_rounded),
+                  label: Text('Time · ${_selectedTime.format(context)}'),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  initialValue: _repeat,
+                  decoration: const InputDecoration(labelText: 'Repeat'),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'never',
+                      child: Text('Does not repeat'),
                     ),
+                    DropdownMenuItem(value: 'daily', child: Text('Daily')),
+                    DropdownMenuItem(value: 'weekly', child: Text('Weekly')),
+                    DropdownMenuItem(value: 'monthly', child: Text('Monthly')),
+                  ],
+                  onChanged: (value) =>
+                      setState(() => _repeat = value ?? 'never'),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  initialValue: _priority,
+                  decoration: const InputDecoration(
+                    labelText: 'Reminder priority',
+                    prefixIcon: Icon(Icons.flag_outlined),
                   ),
-                  const SizedBox(height: 12),
-                  CalendarDatePicker(
-                    initialDate: _selectedDate,
-                    firstDate: DateUtils.dateOnly(DateTime.now()),
-                    lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
-                    onDateChanged: (date) => setState(() {
-                      _selectedDate = DateUtils.dateOnly(date);
-                    }),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: _pickTime,
-                    icon: const Icon(Icons.schedule_rounded),
-                    label: Text('Time · ${_selectedTime.format(context)}'),
-                  ),
-                  const SizedBox(height: 8),
-                  DropdownButtonFormField<String>(
-                    initialValue: _repeat,
-                    decoration: const InputDecoration(labelText: 'Repeat'),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'never',
-                        child: Text('Does not repeat'),
-                      ),
-                      DropdownMenuItem(value: 'daily', child: Text('Daily')),
-                      DropdownMenuItem(value: 'weekly', child: Text('Weekly')),
-                      DropdownMenuItem(
-                        value: 'monthly',
-                        child: Text('Monthly'),
-                      ),
-                    ],
-                    onChanged: (value) =>
-                        setState(() => _repeat = value ?? 'never'),
-                  ),
-                  const SizedBox(height: 8),
-                  DropdownButtonFormField<String>(
-                    initialValue: _priority,
-                    decoration: const InputDecoration(
-                      labelText: 'Reminder priority',
-                      prefixIcon: Icon(Icons.flag_outlined),
+                  items: const [
+                    DropdownMenuItem(value: 'low', child: Text('Low')),
+                    DropdownMenuItem(value: 'normal', child: Text('Normal')),
+                    DropdownMenuItem(value: 'high', child: Text('High')),
+                  ],
+                  onChanged: (value) => setState(() {
+                    _priority = value ?? 'normal';
+                    if (!_durationCustomized) {
+                      _vibrationSeconds = switch (_priority) {
+                        'low' => 2,
+                        'high' => 10,
+                        _ => 5,
+                      };
+                    }
+                  }),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.vibration_rounded,
+                      color: context.accentColor,
+                      size: 20,
                     ),
-                    items: const [
-                      DropdownMenuItem(value: 'low', child: Text('Low')),
-                      DropdownMenuItem(value: 'normal', child: Text('Normal')),
-                      DropdownMenuItem(value: 'high', child: Text('High')),
-                    ],
-                    onChanged: (value) => setState(() {
-                      _priority = value ?? 'normal';
-                      if (!_durationCustomized) {
-                        _vibrationSeconds = switch (_priority) {
-                          'low' => 2,
-                          'high' => 10,
-                          _ => 5,
-                        };
-                      }
-                    }),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.vibration_rounded,
-                        color: AppColors.forestGreen,
-                        size: 20,
+                    const SizedBox(width: 8),
+                    const Expanded(child: Text('Vibration duration')),
+                    Text(
+                      _vibrationSeconds == 0
+                          ? 'Off'
+                          : '$_vibrationSeconds sec',
+                      style: TextStyle(
+                        color: context.accentColor,
+                        fontWeight: FontWeight.w700,
                       ),
-                      const SizedBox(width: 8),
-                      const Expanded(child: Text('Vibration duration')),
-                      Text(
-                        _vibrationSeconds == 0
-                            ? 'Off'
-                            : '$_vibrationSeconds sec',
-                        style: const TextStyle(
-                          color: AppColors.deepGreen,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Slider(
-                    value: _vibrationSeconds.toDouble(),
-                    min: 0,
-                    max: 15,
-                    divisions: 15,
-                    label: _vibrationSeconds == 0
-                        ? 'Off'
-                        : '$_vibrationSeconds seconds',
-                    onChanged: (value) => setState(() {
-                      _vibrationSeconds = value.round();
-                      _durationCustomized = true;
-                    }),
-                  ),
-                  Text(
-                    'Priority presets vibration to 2, 5, or 10 seconds. You can adjust it from 0–15 seconds. iPhone vibration timing follows iOS settings.',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 12),
-                  PrimaryButton(
-                    label: _saving ? 'Setting reminder…' : 'Set Reminder',
-                    icon: Icons.alarm_add_rounded,
-                    onPressed: _saving ? null : _addReminder,
-                  ),
-                ],
-              ),
+                    ),
+                  ],
+                ),
+                Slider(
+                  value: _vibrationSeconds.toDouble(),
+                  min: 0,
+                  max: 15,
+                  divisions: 15,
+                  label: _vibrationSeconds == 0
+                      ? 'Off'
+                      : '$_vibrationSeconds seconds',
+                  onChanged: (value) => setState(() {
+                    _vibrationSeconds = value.round();
+                    _durationCustomized = true;
+                  }),
+                ),
+                Text(
+                  'Priority presets vibration to 2, 5, or 10 seconds. You can adjust it from 0–15 seconds. iPhone vibration timing follows iOS settings.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 14),
+                PrimaryButton(
+                  label: _saving ? 'Setting reminder…' : 'Set Reminder',
+                  icon: Icons.alarm_add_rounded,
+                  isLoading: _saving,
+                  onPressed: _saving ? null : _addReminder,
+                ),
+              ],
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
@@ -242,20 +240,30 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
               title: 'No reminders yet',
               statusText: 'Choose a date and time above to schedule one.',
               icon: Icons.event_available_outlined,
+              accentOverride: AppColors.skyVioletLight,
             )
           else
             ...reminders.map(
               (reminder) => Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: Card(
+                child: PremiumSurface(
                   child: ListTile(
-                    leading: const Icon(
-                      Icons.notifications_active_outlined,
-                      color: AppColors.forestGreen,
+                    leading: Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: context.accentColor.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: Icon(
+                        Icons.notifications_active_outlined,
+                        color: context.accentColor,
+                      ),
                     ),
                     title: Text(
                       reminder.title,
                       style: TextStyle(
+                        fontWeight: FontWeight.w600,
                         decoration: reminder.completed
                             ? TextDecoration.lineThrough
                             : null,
@@ -276,12 +284,18 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                             reminder.completed
                                 ? Icons.check_circle
                                 : Icons.circle_outlined,
+                            color: reminder.completed
+                                ? AppColors.mintTeal
+                                : context.textSecondary,
                           ),
                         ),
                         IconButton(
                           tooltip: 'Delete reminder',
                           onPressed: () => notifier.deleteReminder(reminder.id),
-                          icon: const Icon(Icons.delete_outline_rounded),
+                          icon: Icon(
+                            Icons.delete_outline_rounded,
+                            color: context.textSecondary,
+                          ),
                         ),
                       ],
                     ),

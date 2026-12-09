@@ -6,7 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'firebase_options.dart';
 import 'src/platform/journey_controller.dart';
 import 'src/theme/app_theme.dart';
-import 'src/ui/home_screen.dart';
+import 'src/theme/theme_provider.dart';
+import 'src/ui/screens/sky_splash_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,12 +27,27 @@ class DestinationAlarmApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ProviderScope(
-      child: MaterialApp(
-        title: 'Sky Assistant',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.light,
-        home: HomeScreen(controller: controller),
-      ),
+      child: _ThemedSkyApp(controller: controller),
+    );
+  }
+}
+
+class _ThemedSkyApp extends ConsumerWidget {
+  const _ThemedSkyApp({required this.controller});
+
+  final JourneyController controller;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final prefs = ref.watch(appPreferencesProvider);
+
+    return MaterialApp(
+      title: 'Sky Assistant',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
+      themeMode: prefs.themeMode,
+      home: SkySplashScreen(controller: controller),
     );
   }
 }

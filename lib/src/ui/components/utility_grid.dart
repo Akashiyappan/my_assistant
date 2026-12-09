@@ -21,6 +21,7 @@ class UtilityGrid extends StatelessWidget {
       builder: (context, constraints) {
         final columns = constraints.maxWidth >= 680 ? 4 : 2;
         return GridView.builder(
+          padding: EdgeInsets.zero,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: children.length,

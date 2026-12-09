@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import 'premium_surface.dart';
 
-/// Compact rounded card displaying an active utility or status item.
+/// Compact rounded card displaying an active utility, history entry, or status item.
 class StatusCard extends StatelessWidget {
   const StatusCard({
     super.key,
@@ -14,6 +14,7 @@ class StatusCard extends StatelessWidget {
     this.trailing,
     this.isAlert = false,
     this.useTerracotta = false,
+    this.accentOverride,
   });
 
   final String title;
@@ -23,20 +24,20 @@ class StatusCard extends StatelessWidget {
   final Widget? trailing;
   final bool isAlert;
   final bool useTerracotta;
+  final Color? accentOverride;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final accentColor = isAlert
         ? AppColors.error
-        : useTerracotta
-        ? AppColors.burntOrange
-        : AppColors.forestGreen;
+        : accentOverride ??
+              (useTerracotta ? AppColors.peachAmber : context.accentColor);
 
     return PremiumSurface(
       borderColor: isAlert
-          ? AppColors.error.withValues(alpha: 0.6)
-          : AppColors.softBorder.withValues(alpha: 0.8),
+          ? AppColors.error.withValues(alpha: 0.55)
+          : context.subtleBorder,
       child: Material(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
@@ -44,14 +45,14 @@ class StatusCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
             child: Row(
               children: [
                 Container(
-                  width: 42,
-                  height: 42,
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
-                    color: accentColor.withValues(alpha: 0.20),
+                    color: accentColor.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(
                       AppSpacing.iconBoxRadius,
                     ),
@@ -65,8 +66,10 @@ class StatusCard extends StatelessWidget {
                     children: [
                       Text(
                         title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleSmall?.copyWith(
-                          color: AppColors.darkText,
+                          color: context.textPrimary,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -78,7 +81,7 @@ class StatusCard extends StatelessWidget {
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: isAlert
                               ? AppColors.error
-                              : AppColors.mutedText,
+                              : context.textSecondary,
                         ),
                       ),
                     ],
@@ -88,9 +91,9 @@ class StatusCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   trailing!,
                 ] else if (onTap != null)
-                  const Icon(
+                  Icon(
                     Icons.chevron_right_rounded,
-                    color: AppColors.mutedText,
+                    color: context.textSecondary,
                   ),
               ],
             ),

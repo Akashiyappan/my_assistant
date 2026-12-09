@@ -456,6 +456,7 @@ class UtilitiesNotifier extends Notifier<UtilitiesState> {
     required double amount,
     String paidBy = '',
     List<String> participants = const [],
+    DateTime? createdAt,
   }) {
     final entry = ExpenseEntry(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
@@ -468,7 +469,7 @@ class UtilitiesNotifier extends Notifier<UtilitiesState> {
           .where((name) => name.isNotEmpty)
           .toSet()
           .toList(),
-      createdAt: DateTime.now(),
+      createdAt: createdAt ?? DateTime.now(),
     );
     final groupName =
         state.expenseGroups.where((g) => g.id == groupId).firstOrNull?.name ??

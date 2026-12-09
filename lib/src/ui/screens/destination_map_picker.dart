@@ -230,7 +230,7 @@ class _DestinationMapPickerState extends State<DestinationMapPicker> {
                             child: const Icon(
                               Icons.location_pin,
                               size: 46,
-                              color: AppColors.error,
+                              color: AppColors.skyViolet,
                             ),
                           ),
                         ],
@@ -242,12 +242,15 @@ class _DestinationMapPickerState extends State<DestinationMapPicker> {
                   bottom: 8,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: AppColors.softIvory.withValues(alpha: 0.9),
+                      color: context.cardSurface.withValues(alpha: 0.92),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                      child: Text('© OpenStreetMap contributors', style: TextStyle(fontSize: 11)),
+                      child: Text(
+                        '© OpenStreetMap contributors',
+                        style: TextStyle(fontSize: 11),
+                      ),
                     ),
                   ),
                 ),

@@ -28,9 +28,9 @@ class _SmartMediaManagerScreenState
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.md,
-              AppSpacing.md,
+              AppSpacing.page,
+              AppSpacing.page,
+              AppSpacing.page,
               AppSpacing.sm,
             ),
             child: Column(
@@ -38,7 +38,9 @@ class _SmartMediaManagerScreenState
               children: [
                 const AppHeader(
                   title: 'Video to Audio Extractor',
-                  subtitle: 'Extract & Media Library',
+                  subtitle: 'Convert any video to high-quality audio.',
+                  leadingIcon: Icons.smart_display_rounded,
+                  leadingColor: AppColors.skyBlue,
                   showBackButton: true,
                 ),
                 SegmentedButton<int>(

@@ -7,12 +7,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../platform/firebase_state_store.dart';
 import '../../theme/app_theme.dart';
+import '../../theme/theme_provider.dart';
 import '../components/components.dart';
 import '../utilities/utilities_provider.dart';
-import '../../platform/firebase_state_store.dart';
 
-/// Application Settings tab using Warm Cream, Soft Ivory cards, and CustomDialog.
+/// Application Settings tab matching the Sky Assistant design with profile card,
+/// live theme switcher, notifications toggle, location/backup tools, and info.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -39,15 +41,14 @@ class SettingsScreen extends ConsumerWidget {
       type: FileType.custom,
       allowedExtensions: ['json'],
     );
-    if (picked.isEmpty || !context.mounted) {
-      return;
-    }
+    if (picked.isEmpty || !context.mounted) return;
     final bytes = await picked.first.readAsBytes();
     if (!context.mounted) return;
     final confirm = await CustomDialog.showConfirmation(
       context,
       title: 'Restore this backup?',
-      message: 'This replaces the saved notes, reminders, and expenses on this device.',
+      message:
+          'This replaces the saved notes, reminders, and expenses on this device.',
       confirmLabel: 'Restore',
     );
     if (confirm != true || !context.mounted) return;
@@ -73,10 +74,46 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
+  Future<void> _editProfile(BuildContext context, WidgetRef ref) async {
+    final prefs = ref.read(appPreferencesProvider);
+    final nameCtrl = TextEditingController(text: prefs.profileName);
+    final handleCtrl = TextEditingController(text: prefs.profileHandle);
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => CustomDialog(
+        title: 'Edit Profile',
+        confirmLabel: 'Save',
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(labelText: 'Display Name'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: handleCtrl,
+              decoration: const InputDecoration(labelText: 'Subtitle / Email'),
+            ),
+          ],
+        ),
+        onConfirm: () => Navigator.of(dialogContext).pop(true),
+      ),
+    );
+    if (saved == true) {
+      await ref
+          .read(appPreferencesProvider.notifier)
+          .setProfile(name: nameCtrl.text, handle: handleCtrl.text);
+    }
+    nameCtrl.dispose();
+    handleCtrl.dispose();
+  }
+
   Future<void> _showSetupGuide(BuildContext context) => showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('Alarm and reminder setup'),
+      title: const Text('Location & Alarm Setup'),
       content: const SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -112,117 +149,316 @@ class SettingsScreen extends ConsumerWidget {
     ),
   );
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(utilitiesProvider);
+  Future<void> _showBackupSheet(BuildContext context, WidgetRef ref) {
+    final state = ref.read(utilitiesProvider);
     final notifier = ref.read(utilitiesProvider.notifier);
+    final cloudErr = FirebaseStateStore.instance.lastWriteError;
+    final lastCloud = FirebaseStateStore.instance.lastSuccessfulWriteAt;
 
-    return ListView(
-      padding: const EdgeInsets.all(AppSpacing.page),
-      children: [
-        const AppHeader(title: 'Settings', subtitle: 'Preferences & storage'),
-        const SectionHeader(title: 'Data & Privacy'),
-        Card(
-          child: ListTile(
-            leading: const Icon(
-              Icons.tune_rounded,
-              color: AppColors.forestGreen,
-            ),
-            title: const Text('Alarm and reminder setup'),
-            subtitle: const Text(
-              'Check permissions and background operation settings.',
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _showSetupGuide(context),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Card(
+    return showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: context.cardSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.page),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const ListTile(
-                leading: Icon(
-                  Icons.shield_outlined,
-                  color: AppColors.forestGreen,
-                ),
-                title: Text('Cloud & Device Storage'),
-                subtitle: Text(
-                  'Expenses, voice notes, recent activity, and your saved destination can back up to an anonymous account tied to this installation when Firebase is enabled. Active alarms and media files stay on this device.',
-                ),
+              Text(
+                'Data & Backup',
+                style: Theme.of(context).textTheme.titleLarge,
               ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const Icon(
-                  Icons.upload_file_outlined,
-                  color: AppColors.forestGreen,
-                ),
-                title: const Text('Export backup'),
-                subtitle: const Text(
-                  'Share a JSON copy of notes, reminders, and expenses.',
-                ),
-                onTap: () => _export(context, ref),
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const Icon(
-                  Icons.restore_page_outlined,
-                  color: AppColors.forestGreen,
-                ),
-                title: const Text('Restore backup'),
-                subtitle: const Text('Import a Sky Assistant JSON backup.'),
-                onTap: () => _import(context, ref),
-              ),
-              const Divider(height: 1),
+              const SizedBox(height: 12),
               ListTile(
                 leading: Icon(
-                  FirebaseStateStore.instance.lastWriteError == null
+                  cloudErr == null
                       ? Icons.cloud_done_outlined
                       : Icons.cloud_off_outlined,
-                  color: FirebaseStateStore.instance.lastWriteError == null
-                      ? AppColors.forestGreen
-                      : AppColors.burntOrange,
+                  color: cloudErr == null
+                      ? AppColors.mintTeal
+                      : AppColors.peachAmber,
                 ),
                 title: const Text('Cloud backup status'),
                 subtitle: Text(
-                  FirebaseStateStore.instance.lastWriteError ??
-                      (FirebaseStateStore.instance.lastSuccessfulWriteAt == null
-                          ? 'No successful cloud backup recorded this session. Data is saved locally.'
-                          : 'Last successful backup: ${FirebaseStateStore.instance.lastSuccessfulWriteAt!.toLocal()}'),
+                  cloudErr ??
+                      (lastCloud == null
+                          ? 'Data is saved locally. Cloud backup activates when Firebase is connected.'
+                          : 'Last successful backup: ${lastCloud.toLocal()}'),
                 ),
               ),
-              const Divider(height: 1),
+              ListTile(
+                leading: Icon(
+                  Icons.upload_file_outlined,
+                  color: context.accentColor,
+                ),
+                title: const Text('Export JSON backup'),
+                subtitle: const Text(
+                  'Share notes, reminders, and expenses.',
+                ),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _export(context, ref);
+                },
+              ),
+              ListTile(
+                leading: Icon(
+                  Icons.restore_page_outlined,
+                  color: context.accentColor,
+                ),
+                title: const Text('Restore JSON backup'),
+                subtitle: const Text('Import a Sky Assistant backup file.'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _import(context, ref);
+                },
+              ),
               ListTile(
                 leading: const Icon(
                   Icons.delete_outline_rounded,
-                  color: AppColors.burntOrange,
+                  color: AppColors.error,
                 ),
                 title: const Text('Clear Activity History'),
                 subtitle: Text('${state.activities.length} logged event(s)'),
+                enabled: state.activities.isNotEmpty,
                 onTap: state.activities.isEmpty
                     ? null
                     : () async {
+                        Navigator.pop(sheetContext);
                         final ok = await CustomDialog.showConfirmation(
                           context,
                           title: 'Clear Activity History?',
-                          message: 'This clears recent activity entries while keeping your alarms, groups, notes, and media files intact.',
+                          message:
+                              'This clears recent activity entries while keeping your alarms, groups, notes, and media files intact.',
                           confirmLabel: 'Clear',
                           isDestructive: true,
                         );
-                        if (ok == true) {
-                          notifier.clearActivities();
-                        }
+                        if (ok == true) notifier.clearActivities();
                       },
               ),
             ],
           ),
         ),
-        const SizedBox(height: AppSpacing.lg),
-        const StatusCard(
-          title: 'Sky Assistant',
-          statusText: 'Personal utility platform · travel, media, productivity, and finance',
-          icon: Icons.eco_outlined,
+      ),
+    );
+  }
+
+  Future<void> _showInfoDialog(
+    BuildContext context, {
+    required String title,
+    required String body,
+  }) => showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(title),
+      content: Text(body),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('Close'),
         ),
       ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final prefs = ref.watch(appPreferencesProvider);
+    final initialLetter = prefs.profileName.isNotEmpty
+        ? prefs.profileName[0].toUpperCase()
+        : 'S';
+
+    return AppScaffold(
+      body: ListView(
+        padding: const EdgeInsets.all(AppSpacing.page),
+        children: [
+          const AppHeader(
+            title: 'Settings',
+            leadingIcon: Icons.settings_rounded,
+            leadingColor: AppColors.skyViolet,
+            showBackButton: true,
+          ),
+
+        // Profile Card
+        PremiumSurface(
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
+              onTap: () => _editProfile(context, ref),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 54,
+                      height: 54,
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: AppColors.alarmGradient,
+                        ),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Center(
+                        child: Text(
+                          initialLetter,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            prefs.profileName,
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            prefs.profileHandle,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: context.textSecondary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+
+        // Grouped Preferences Card
+        PremiumSurface(
+          child: Column(
+            children: [
+              _SettingsRow(
+                icon: Icons.notifications_rounded,
+                iconColor: AppColors.peachAmber,
+                title: 'Notifications',
+                trailing: Switch(
+                  value: prefs.notificationsEnabled,
+                  onChanged: (v) => ref
+                      .read(appPreferencesProvider.notifier)
+                      .setNotificationsEnabled(v),
+                ),
+                onTap: () => ref
+                    .read(appPreferencesProvider.notifier)
+                    .setNotificationsEnabled(!prefs.notificationsEnabled),
+              ),
+              const Divider(height: 1),
+              _SettingsRow(
+                icon: Icons.location_on_rounded,
+                iconColor: AppColors.skyViolet,
+                title: 'Location Settings',
+                onTap: () => _showSetupGuide(context),
+              ),
+              const Divider(height: 1),
+              _SettingsRow(
+                icon: Icons.cloud_sync_rounded,
+                iconColor: AppColors.mintTeal,
+                title: 'Data & Privacy',
+                onTap: () => _showBackupSheet(context, ref),
+              ),
+              const Divider(height: 1),
+              _SettingsRow(
+                icon: Icons.info_rounded,
+                iconColor: AppColors.peachAmber,
+                title: 'About App',
+                onTap: () => _showInfoDialog(
+                  context,
+                  title: 'About Sky Assistant',
+                  body:
+                      'Sky Assistant is your smart travel and utility buddy — featuring GPS Destination Alarms, Video to Audio extraction, Expense Tracking, Doc Reader, Speedometer, Quick Notes, and Smart Reminders.',
+                ),
+              ),
+              const Divider(height: 1),
+              _SettingsRow(
+                icon: Icons.help_rounded,
+                iconColor: AppColors.warning,
+                title: 'Help & Support',
+                onTap: () => _showInfoDialog(
+                  context,
+                  title: 'Help & Support',
+                  body:
+                      'For reliable Destination Alarms, grant "Allow all the time" location access and disable battery optimization for Sky Assistant. Export JSON backups regularly from Data & Privacy.',
+                ),
+              ),
+              const Divider(height: 1),
+              _SettingsRow(
+                icon: Icons.shield_rounded,
+                iconColor: AppColors.skyBlue,
+                title: 'Privacy Policy',
+                onTap: () => _showInfoDialog(
+                  context,
+                  title: 'Privacy Policy',
+                  body:
+                      'Your notes, reminders, expenses, and media files stay locally on your device. When Firebase is enabled, non-media utility state can back up to an anonymous installation-linked store. Active alarms and media files never leave your device.',
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+    );
+  }
+}
+
+class _SettingsRow extends StatelessWidget {
+  const _SettingsRow({
+    required this.icon,
+    required this.iconColor,
+    required this.title,
+    required this.onTap,
+    this.trailing,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final String title;
+  final VoidCallback onTap;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: iconColor.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(11),
+        ),
+        child: Icon(icon, color: iconColor, size: 20),
+      ),
+      title: Text(
+        title,
+        style: Theme.of(
+          context,
+        ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+      ),
+      trailing:
+          trailing ??
+          Icon(Icons.chevron_right_rounded, color: context.textSecondary),
+      onTap: onTap,
     );
   }
 }

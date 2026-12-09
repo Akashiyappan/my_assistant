@@ -9,7 +9,7 @@ import '../utilities/utilities_provider.dart';
 import '../utilities/utility_registry.dart';
 import 'utility_navigator.dart';
 
-/// Categorized catalog displaying the available utilities in rounded-square grids.
+/// Categorized Tools catalog displaying all utilities in vibrant rounded-square grids.
 class AllUtilitiesScreen extends ConsumerStatefulWidget {
   const AllUtilitiesScreen({super.key, required this.journeyController});
 
@@ -39,37 +39,44 @@ class _AllUtilitiesScreenState extends ConsumerState<AllUtilitiesScreen> {
         final journey = widget.journeyController.journey;
         final hasActiveAlarm = journey != null;
 
-        String? statusHint(String id) {
-          return switch (id) {
+        String statusHint(UtilityDescriptor u) {
+          return switch (u.id) {
             UtilityIds.destinationAlarm =>
               hasActiveAlarm
                   ? (journey.status == JourneyStatus.ringing
-                        ? 'Ringing'
+                        ? 'Ringing now'
                         : 'Journey active')
-                  : null,
+                  : u.shortSubtitle,
             UtilityIds.expenseGroups =>
               '${utilState.expenseGroups.length} group(s)',
             UtilityIds.quickNotes =>
               utilState.quickNotes.isNotEmpty
                   ? '${utilState.quickNotes.length} saved'
-                  : null,
+                  : u.shortSubtitle,
             UtilityIds.smartReminders =>
               utilState.reminders.isNotEmpty
                   ? '${utilState.reminders.length} scheduled'
-                  : null,
-            _ => null,
+                  : u.shortSubtitle,
+            _ => u.shortSubtitle,
           };
         }
 
         return ListView(
-          padding: const EdgeInsets.all(AppSpacing.page),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.page,
+            AppSpacing.page,
+            AppSpacing.page,
+            104,
+          ),
           children: [
             const AppHeader(
-              title: 'All Utilities',
-              subtitle: 'Tools for everyday tasks',
+              title: 'Tools',
+              subtitle: 'Smart utilities for travel, media, and daily life',
+              leadingIcon: Icons.grid_view_rounded,
             ),
             AppSearchBar(
               controller: _searchCtrl,
+              hintText: 'Search all tools...',
               onChanged: (v) => setState(() => _query = v),
             ),
             const SizedBox(height: AppSpacing.lg),
@@ -90,9 +97,10 @@ class _AllUtilitiesScreenState extends ConsumerState<AllUtilitiesScreen> {
                             .map(
                               (u) => UtilitySquareCard(
                                 title: u.title,
-                                subtitle: statusHint(u.id),
+                                subtitle: statusHint(u),
                                 icon: u.icon,
-                                useTerracottaAccent: u.useTerracotta,
+                                gradientColors: u.gradientColors,
+                                accentColor: u.accentColor,
                                 isActive:
                                     u.id == UtilityIds.destinationAlarm &&
                                     hasActiveAlarm,
@@ -105,7 +113,7 @@ class _AllUtilitiesScreenState extends ConsumerState<AllUtilitiesScreen> {
                             )
                             .toList(),
                       ),
-                      const SizedBox(height: AppSpacing.lg),
+                      const SizedBox(height: AppSpacing.md),
                     ],
                   );
                 },
@@ -113,9 +121,9 @@ class _AllUtilitiesScreenState extends ConsumerState<AllUtilitiesScreen> {
             ],
             if (UtilityCatalog.all.where((u) => u.matches(_query)).isEmpty)
               const StatusCard(
-                title: 'No matching utilities',
+                title: 'No matching tools',
                 statusText:
-                    'Try searching for alarm, downloader, audio, or expense.',
+                    'Try searching for alarm, video, audio, or expense.',
                 icon: Icons.search_off_rounded,
               ),
           ],

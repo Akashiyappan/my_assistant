@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:office_viewer/office_viewer.dart';
 
 import '../../theme/app_theme.dart';
+import '../components/components.dart';
 
 /// Document picker and viewer for PDF, Word, and PowerPoint files.
 class DocumentReaderScreen extends StatefulWidget {
@@ -72,45 +73,113 @@ class _DocumentReaderScreenState extends State<DocumentReaderScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.warmCream,
-      appBar: AppBar(
-        title: Text(_name ?? 'Document Reader', maxLines: 1, overflow: TextOverflow.ellipsis),
-        actions: [
-          IconButton(
-            tooltip: 'Open a document',
-            onPressed: _picking ? null : _pickDocument,
-            icon: const Icon(Icons.folder_open_outlined),
+    if (_path != null) {
+      return Scaffold(
+        backgroundColor: context.isDarkMode
+            ? AppColors.nightCanvas
+            : AppColors.skyCanvas,
+        appBar: AppBar(
+          title: Text(
+            _name ?? 'Doc Reader',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          actions: [
+            IconButton(
+              tooltip: 'Open a document',
+              onPressed: _picking ? null : _pickDocument,
+              icon: const Icon(Icons.folder_open_outlined),
+            ),
+          ],
+        ),
+        body: OfficeDocumentView(controller: _controller),
+      );
+    }
+
+    return AppScaffold(
+      body: Padding(
+        padding: const EdgeInsets.all(AppSpacing.page),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const AppHeader(
+              title: 'Doc Reader',
+              subtitle: 'Open and read your documents easily.',
+              leadingIcon: Icons.description_rounded,
+              leadingColor: AppColors.peachAmber,
+              showBackButton: true,
+            ),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 380),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Center(child: _DocIllustration()),
+                      const SizedBox(height: 30),
+                      PrimaryButton(
+                        label: _picking ? 'Opening…' : 'Open File',
+                        icon: Icons.folder_rounded,
+                        isLoading: _picking,
+                        onPressed: _picking ? null : _pickDocument,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Supports PDF, DOC, DOCX, PPT, PPTX...',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DocIllustration extends StatelessWidget {
+  const _DocIllustration();
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = context.isDarkMode;
+
+    return Container(
+      width: 184,
+      height: 184,
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.nightSurface : Colors.white,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: context.subtleBorder),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.skyViolet.withValues(alpha: isDark ? 0.24 : 0.14),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
-      body: _path == null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.menu_book_rounded, size: 56, color: AppColors.forestGreen),
-                    const SizedBox(height: AppSpacing.md),
-                    Text('Read documents on your phone', style: Theme.of(context).textTheme.titleLarge),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      'Open PDF, Word (.doc, .docx), or PowerPoint (.ppt, .pptx) files.',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    FilledButton.icon(
-                      onPressed: _picking ? null : _pickDocument,
-                      icon: const Icon(Icons.folder_open_outlined),
-                      label: Text(_picking ? 'Opening…' : 'Choose a document'),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          : OfficeDocumentView(controller: _controller),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: Image.asset(
+          AppAssets.docReaderHero,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => Center(
+            child: Icon(
+              Icons.description_rounded,
+              size: 72,
+              color: context.accentColor,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

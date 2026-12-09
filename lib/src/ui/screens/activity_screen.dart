@@ -9,7 +9,7 @@ import '../components/components.dart';
 import '../travel_alarm_screen.dart';
 import '../utilities/utilities_provider.dart';
 
-/// Activity tab displaying active Destination Alarm and recent utility history.
+/// History tab displaying active Destination Alarm and recent utility activities.
 class ActivityScreen extends ConsumerWidget {
   const ActivityScreen({super.key, required this.journeyController});
 
@@ -27,11 +27,18 @@ class ActivityScreen extends ConsumerWidget {
         final ringing = journey?.status == JourneyStatus.ringing;
 
         return ListView(
-          padding: const EdgeInsets.all(AppSpacing.page),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.page,
+            AppSpacing.page,
+            AppSpacing.page,
+            104,
+          ),
           children: [
             AppHeader(
-              title: 'Activity',
-              subtitle: 'Active utilities & recent logs',
+              title: 'History',
+              subtitle: 'Your recent activities',
+              leadingIcon: Icons.history_rounded,
+              leadingColor: AppColors.skyViolet,
               trailingIcon: utilState.activities.isEmpty
                   ? null
                   : Icons.delete_sweep_outlined,
@@ -42,7 +49,8 @@ class ActivityScreen extends ConsumerWidget {
                       final confirmed = await CustomDialog.showConfirmation(
                         context,
                         title: 'Clear Activity Log?',
-                        message: 'Remove recent utility activity entries from this device?',
+                        message:
+                            'Remove recent utility activity entries from this device?',
                         confirmLabel: 'Clear',
                         isDestructive: true,
                       );
@@ -51,21 +59,14 @@ class ActivityScreen extends ConsumerWidget {
                       }
                     },
             ),
-            const SectionHeader(title: 'Active Utilities'),
-            if (journey == null)
-              const StatusCard(
-                title: 'No active alarms',
-                statusText:
-                    'Start Destination Alarm when heading to a destination.',
-                icon: Icons.alarm_off_rounded,
-              )
-            else
+            if (journey != null) ...[
+              const SectionHeader(title: 'Active Now'),
               StatusCard(
                 title: 'Destination Alarm',
                 statusText: ringing
                     ? 'Wake up! Ringing for ${journey.destination.name}'
                     : 'Journey active • ${journey.destination.name}',
-                icon: Icons.alarm_on_rounded,
+                icon: Icons.location_on_rounded,
                 isAlert: ringing,
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
@@ -74,27 +75,30 @@ class ActivityScreen extends ConsumerWidget {
                   ),
                 ),
               ),
-            const SizedBox(height: AppSpacing.lg),
-            const SectionHeader(title: 'Recent Activity'),
+              const SizedBox(height: AppSpacing.lg),
+            ],
+            const SectionHeader(title: 'Recent Activities'),
             if (utilState.activities.isEmpty)
               const StatusCard(
                 title: 'No recent events',
-                statusText: 'Your expense entries, voice notes, and downloads appear here.',
-                icon: Icons.timeline_rounded,
+                statusText:
+                    'Your alarms, expenses, notes, and conversions appear here.',
+                icon: Icons.history_toggle_off_rounded,
               )
             else
-              ...utilState.activities.map(
-                (event) => Padding(
+              ...utilState.activities.map((event) {
+                final visual = _activityVisual(event.utilityTitle);
+                return Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: StatusCard(
                     title: event.utilityTitle,
                     statusText:
-                        '${event.summary} • ${_fmtTime(event.timestamp)}',
-                    icon: Icons.history_rounded,
-                    useTerracotta: true,
+                        '${event.summary} • ${_relativeTime(event.timestamp)}',
+                    icon: visual.icon,
+                    accentOverride: visual.color,
                   ),
-                ),
-              ),
+                );
+              }),
             mediaAsync.when(
               loading: () => const SizedBox.shrink(),
               error: (_, _) => const SizedBox.shrink(),
@@ -116,7 +120,10 @@ class ActivityScreen extends ConsumerWidget {
                               title: rec.fileName,
                               statusText:
                                   '${rec.category.label} • ${rec.formattedSize}',
-                              icon: Icons.perm_media_outlined,
+                              icon: rec.isAudio
+                                  ? Icons.audiotrack_rounded
+                                  : Icons.perm_media_outlined,
+                              accentOverride: AppColors.skyBlue,
                             ),
                           ),
                         ),
@@ -130,9 +137,43 @@ class ActivityScreen extends ConsumerWidget {
     );
   }
 
-  String _fmtTime(DateTime dt) {
-    final hh = dt.hour.toString().padLeft(2, '0');
-    final mm = dt.minute.toString().padLeft(2, '0');
-    return '$hh:$mm';
+  ({IconData icon, Color color}) _activityVisual(String title) {
+    final lower = title.toLowerCase();
+    if (lower.contains('alarm') || lower.contains('destination')) {
+      return (icon: Icons.location_on_rounded, color: AppColors.skyViolet);
+    }
+    if (lower.contains('video') || lower.contains('audio')) {
+      return (icon: Icons.smart_display_rounded, color: AppColors.skyBlue);
+    }
+    if (lower.contains('expense') || lower.contains('group')) {
+      return (
+        icon: Icons.account_balance_wallet_rounded,
+        color: AppColors.peachAmber,
+      );
+    }
+    if (lower.contains('doc') || lower.contains('pdf')) {
+      return (icon: Icons.description_rounded, color: AppColors.peachAmber);
+    }
+    if (lower.contains('note')) {
+      return (icon: Icons.sticky_note_2_rounded, color: AppColors.roseCoral);
+    }
+    if (lower.contains('reminder')) {
+      return (icon: Icons.alarm_rounded, color: AppColors.skyVioletLight);
+    }
+    return (icon: Icons.history_rounded, color: AppColors.skyViolet);
+  }
+
+  String _relativeTime(DateTime dt) {
+    final diff = DateTime.now().difference(dt);
+    if (diff.inMinutes < 1) return 'Just now';
+    if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';
+    if (diff.inHours < 24) {
+      return '${diff.inHours} ${diff.inHours == 1 ? 'hour' : 'hours'} ago';
+    }
+    if (diff.inDays < 7) {
+      return '${diff.inDays} ${diff.inDays == 1 ? 'day' : 'days'} ago';
+    }
+    final local = dt.toLocal();
+    return '${local.month}/${local.day}/${local.year}';
   }
 }

@@ -58,9 +58,9 @@ class _MediaLibraryTabState extends ConsumerState<MediaLibraryTab> {
       await _audioPlayer.play();
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Playback error: $error')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Playback error: $error')));
     }
   }
 
@@ -88,7 +88,7 @@ class _MediaLibraryTabState extends ConsumerState<MediaLibraryTab> {
       children: [
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.all(AppSpacing.md),
+            padding: const EdgeInsets.all(AppSpacing.page),
             children: [
               Wrap(
                 spacing: 8,
@@ -154,41 +154,41 @@ class _MediaLibraryTabState extends ConsumerState<MediaLibraryTab> {
                       statusText:
                           'Imported videos and converted audio files appear here for offline playback and sharing.',
                       icon: Icons.perm_media_outlined,
+                      accentOverride: AppColors.skyBlue,
                     );
                   }
 
                   return Column(
                     children: filtered.map((item) {
                       final isCurrent = _playingAudio?.id == item.id;
+                      final accent = item.isAudio
+                          ? AppColors.skyBlue
+                          : AppColors.skyViolet;
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 10),
-                        child: Card(
+                        child: PremiumSurface(
                           child: ListTile(
                             leading: Container(
-                              width: 42,
-                              height: 42,
+                              width: 44,
+                              height: 44,
                               decoration: BoxDecoration(
-                                color: (item.isAudio
-                                        ? AppColors.forestGreen
-                                        : AppColors.terracotta)
-                                    .withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(12),
+                                color: accent.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(13),
                               ),
                               child: Icon(
                                 item.isAudio
                                     ? Icons.audiotrack_rounded
                                     : Icons.movie_outlined,
-                                color: item.isAudio
-                                    ? AppColors.forestGreen
-                                    : AppColors.burntOrange,
+                                color: accent,
                               ),
                             ),
                             title: Text(
                               item.fileName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w600),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                             subtitle: Text(
                               '${item.category.label} • ${item.formattedSize} • ${item.formattedDuration}',
@@ -208,7 +208,7 @@ class _MediaLibraryTabState extends ConsumerState<MediaLibraryTab> {
                                     isCurrent
                                         ? Icons.equalizer_rounded
                                         : Icons.play_circle_outline_rounded,
-                                    color: AppColors.forestGreen,
+                                    color: context.accentColor,
                                   ),
                                 ),
                                 PopupMenuButton<String>(
@@ -216,71 +216,85 @@ class _MediaLibraryTabState extends ConsumerState<MediaLibraryTab> {
                                     if (action == 'gallery') {
                                       try {
                                         await ref
-                                            .read(smartMediaLibraryProvider
-                                                .notifier)
+                                            .read(
+                                              smartMediaLibraryProvider
+                                                  .notifier,
+                                            )
                                             .saveToGallery(item);
                                         if (!context.mounted) return;
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
                                           const SnackBar(
                                             content: Text('Saved to Gallery.'),
                                           ),
                                         );
                                       } catch (e) {
                                         if (!context.mounted) return;
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
                                           SnackBar(content: Text('$e')),
                                         );
                                       }
                                     } else if (action == 'save_audio') {
                                       try {
                                         final path = await ref
-                                            .read(smartMediaLibraryProvider
-                                                .notifier)
+                                            .read(
+                                              smartMediaLibraryProvider
+                                                  .notifier,
+                                            )
                                             .saveAudioLocally(item);
                                         if (!context.mounted) return;
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
                                           SnackBar(
                                             content: Text('Saved to $path'),
                                           ),
                                         );
                                       } catch (e) {
                                         if (!context.mounted) return;
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
                                           SnackBar(content: Text('$e')),
                                         );
                                       }
                                     } else if (action == 'extract') {
                                       ref
-                                          .read(audioExtractionProvider.notifier)
+                                          .read(
+                                            audioExtractionProvider.notifier,
+                                          )
                                           .setSource(item);
                                       widget.onSwitchToExtractor();
                                     } else if (action == 'share') {
                                       await ref
-                                          .read(smartMediaLibraryProvider
-                                              .notifier)
+                                          .read(
+                                            smartMediaLibraryProvider
+                                                .notifier,
+                                          )
                                           .shareItem(item);
                                     } else if (action == 'delete') {
                                       final ok =
                                           await CustomDialog.showConfirmation(
-                                        context,
-                                        title: 'Delete Media File?',
-                                        message:
-                                            'Delete "${item.fileName}" from local storage?',
-                                        confirmLabel: 'Delete',
-                                        isDestructive: true,
-                                      );
+                                            context,
+                                            title: 'Delete Media File?',
+                                            message:
+                                                'Delete "${item.fileName}" from local storage?',
+                                            confirmLabel: 'Delete',
+                                            isDestructive: true,
+                                          );
                                       if (ok == true) {
                                         if (_playingAudio?.id == item.id) {
                                           await _audioPlayer.stop();
                                           setState(() => _playingAudio = null);
                                         }
                                         await ref
-                                            .read(smartMediaLibraryProvider
-                                                .notifier)
+                                            .read(
+                                              smartMediaLibraryProvider
+                                                  .notifier,
+                                            )
                                             .deleteItem(item.id);
                                       }
                                     }
@@ -325,9 +339,9 @@ class _MediaLibraryTabState extends ConsumerState<MediaLibraryTab> {
         if (_playingAudio != null)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: const BoxDecoration(
-              color: AppColors.softIvory,
-              border: Border(top: BorderSide(color: AppColors.softBorder)),
+            decoration: BoxDecoration(
+              color: context.cardSurface,
+              border: Border(top: BorderSide(color: context.subtleBorder)),
             ),
             child: StreamBuilder<PlayerState>(
               stream: _audioPlayer.playerStateStream,
@@ -341,8 +355,9 @@ class _MediaLibraryTabState extends ConsumerState<MediaLibraryTab> {
                     final maxMs = total.inMilliseconds > 0
                         ? total.inMilliseconds.toDouble()
                         : 1.0;
-                    final valMs =
-                        pos.inMilliseconds.clamp(0, maxMs.toInt()).toDouble();
+                    final valMs = pos.inMilliseconds
+                        .clamp(0, maxMs.toInt())
+                        .toDouble();
 
                     return Column(
                       mainAxisSize: MainAxisSize.min,
@@ -357,7 +372,7 @@ class _MediaLibraryTabState extends ConsumerState<MediaLibraryTab> {
                                 playing
                                     ? Icons.pause_rounded
                                     : Icons.play_arrow_rounded,
-                                color: AppColors.forestGreen,
+                                color: context.accentColor,
                               ),
                             ),
                             Expanded(
@@ -377,12 +392,12 @@ class _MediaLibraryTabState extends ConsumerState<MediaLibraryTab> {
                         Slider(
                           min: 0,
                           max: maxMs,
-                          activeColor: AppColors.forestGreen,
+                          activeColor: context.accentColor,
                           value: valMs,
                           onChanged: total.inMilliseconds > 0
                               ? (v) => _audioPlayer.seek(
-                                    Duration(milliseconds: v.round()),
-                                  )
+                                  Duration(milliseconds: v.round()),
+                                )
                               : null,
                         ),
                       ],
@@ -448,26 +463,30 @@ class _VideoPreviewDialogState extends State<_VideoPreviewDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: AppColors.softIvory,
+      backgroundColor: context.cardSurface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppSpacing.dialogRadius),
       ),
-      title: Text(widget.item.fileName, maxLines: 1, overflow: TextOverflow.ellipsis),
+      title: Text(
+        widget.item.fileName,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
       content: SizedBox(
         width: 320,
         child: _error != null
             ? Text('Could not preview video: $_error')
             : !_ready || _controller == null
-                ? const SizedBox(
-                    height: 180,
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                : AspectRatio(
-                    aspectRatio: _controller!.value.aspectRatio > 0
-                        ? _controller!.value.aspectRatio
-                        : 16 / 9,
-                    child: VideoPlayer(_controller!),
-                  ),
+            ? const SizedBox(
+                height: 180,
+                child: Center(child: CircularProgressIndicator()),
+              )
+            : AspectRatio(
+                aspectRatio: _controller!.value.aspectRatio > 0
+                    ? _controller!.value.aspectRatio
+                    : 16 / 9,
+                child: VideoPlayer(_controller!),
+              ),
       ),
       actions: [
         PrimaryButton(

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import 'app_buttons.dart';
 
-/// Consistent Soft Ivory modal dialog with 24px rounded corners.
+/// Consistent Sky modal dialog with 24px rounded corners.
 class CustomDialog extends StatelessWidget {
   const CustomDialog({
     super.key,
@@ -37,8 +37,8 @@ class CustomDialog extends StatelessWidget {
         content: Text(
           message,
           style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
-                color: AppColors.mutedText,
-              ),
+            color: dialogContext.textSecondary,
+          ),
         ),
         confirmLabel: confirmLabel,
         cancelLabel: cancelLabel,
@@ -51,18 +51,18 @@ class CustomDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: AppColors.softIvory,
+      backgroundColor: context.cardSurface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppSpacing.dialogRadius),
-        side: const BorderSide(color: AppColors.softBorder),
+        side: BorderSide(color: context.subtleBorder),
       ),
       title: Text(
         title,
         style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              color: AppColors.darkText,
-              fontWeight: FontWeight.w700,
-            ),
+          color: context.textPrimary,
+          fontWeight: FontWeight.w700,
+        ),
       ),
       content: content,
       actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
@@ -79,8 +79,7 @@ class CustomDialog extends StatelessWidget {
             Expanded(
               child: PrimaryButton(
                 label: confirmLabel,
-                backgroundColor:
-                    isDestructive ? AppColors.error : AppColors.forestGreen,
+                backgroundColor: isDestructive ? AppColors.error : null,
                 onPressed: onConfirm,
               ),
             ),

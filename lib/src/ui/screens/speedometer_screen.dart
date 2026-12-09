@@ -106,114 +106,125 @@ class _SpeedometerScreenState extends ConsumerState<SpeedometerScreen> {
         children: [
           const AppHeader(
             title: 'GPS Speedometer',
-            subtitle: 'Live speed from your device location',
+            subtitle: 'Live speed from your device location.',
+            leadingIcon: Icons.speed_rounded,
+            leadingColor: AppColors.cyanSky,
             showBackButton: true,
           ),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Column(
-                children: [
-                  SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(value: false, label: Text('km/h')),
-                      ButtonSegment(value: true, label: Text('mph')),
-                    ],
-                    selected: {_mph},
-                    onSelectionChanged: (selection) =>
-                        setState(() => _mph = selection.first),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    height: 230,
-                    width: double.infinity,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Positioned.fill(
-                          child: CustomPaint(
-                            painter: _SpeedGaugePainter(
-                              speed: speed,
-                              maxSpeed: 160,
-                            ),
+          PremiumSurface(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              children: [
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('km/h')),
+                    ButtonSegment(value: true, label: Text('mph')),
+                  ],
+                  selected: {_mph},
+                  onSelectionChanged: (selection) =>
+                      setState(() => _mph = selection.first),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 230,
+                  width: double.infinity,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Positioned.fill(
+                        child: CustomPaint(
+                          painter: _SpeedGaugePainter(
+                            speed: speed,
+                            maxSpeed: 160,
+                            trackColor: context.subtleBorder,
+                            activeColor: context.accentColor,
+                            tickColor: context.textSecondary,
                           ),
-                        ),
-                        Positioned(
-                          top: 93,
-                          child: Column(
-                            children: [
-                              Text(
-                                speed.toStringAsFixed(0),
-                                style: const TextStyle(
-                                  color: AppColors.deepGreen,
-                                  fontSize: 50,
-                                  height: 1,
-                                  fontWeight: FontWeight.w800,
-                                  fontFeatures: [FontFeature.tabularFigures()],
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                unit,
-                                style: const TextStyle(
-                                  color: AppColors.mutedText,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (_starting) ...[
-                    const CircularProgressIndicator(),
-                    const SizedBox(height: 8),
-                    const Text('Waiting for GPS…'),
-                  ] else if (_problem != null) ...[
-                    Text(
-                      _problem!,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: AppColors.error),
-                    ),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: _startTracking,
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: const Text('Try again'),
-                    ),
-                  ] else ...[
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.gps_fixed_rounded, size: 18),
-                        const SizedBox(width: 6),
-                        Text(
-                          accuracy == null
-                              ? 'GPS signal acquired'
-                              : 'GPS accuracy ±${accuracy.toStringAsFixed(0)} m',
-                        ),
-                      ],
-                    ),
-                    if (accuracy != null && accuracy > 35)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 6),
-                        child: Text(
-                          'Move to an open area for a stronger GPS signal.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: AppColors.mutedText),
                         ),
                       ),
-                  ],
+                      Positioned(
+                        top: 93,
+                        child: Column(
+                          children: [
+                            Text(
+                              speed.toStringAsFixed(0),
+                              style: TextStyle(
+                                color: context.textPrimary,
+                                fontSize: 50,
+                                height: 1,
+                                fontWeight: FontWeight.w800,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              unit,
+                              style: TextStyle(
+                                color: context.textSecondary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (_starting) ...[
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: 8),
+                  const Text('Waiting for GPS…'),
+                ] else if (_problem != null) ...[
+                  Text(
+                    _problem!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: AppColors.error),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: _startTracking,
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('Try again'),
+                  ),
+                ] else ...[
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.gps_fixed_rounded,
+                        size: 18,
+                        color: context.accentColor,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        accuracy == null
+                            ? 'GPS signal acquired'
+                            : 'GPS accuracy ±${accuracy.toStringAsFixed(0)} m',
+                      ),
+                    ],
+                  ),
+                  if (accuracy != null && accuracy > 35)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        'Move to an open area for a stronger GPS signal.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: context.textSecondary),
+                      ),
+                    ),
                 ],
-              ),
+              ],
             ),
           ),
           const SizedBox(height: 12),
           const StatusCard(
             title: 'GPS reading',
-            statusText: 'Speed is calculated from location updates while this screen is open. GPS may be less accurate indoors.',
+            statusText:
+                'Speed is calculated from location updates while this screen is open. GPS may be less accurate indoors.',
             icon: Icons.info_outline_rounded,
+            accentOverride: AppColors.cyanSky,
           ),
         ],
       ),
@@ -222,10 +233,19 @@ class _SpeedometerScreenState extends ConsumerState<SpeedometerScreen> {
 }
 
 class _SpeedGaugePainter extends CustomPainter {
-  const _SpeedGaugePainter({required this.speed, required this.maxSpeed});
+  const _SpeedGaugePainter({
+    required this.speed,
+    required this.maxSpeed,
+    required this.trackColor,
+    required this.activeColor,
+    required this.tickColor,
+  });
 
   final double speed;
   final double maxSpeed;
+  final Color trackColor;
+  final Color activeColor;
+  final Color tickColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -240,7 +260,7 @@ class _SpeedGaugePainter extends CustomPainter {
       sweep,
       false,
       Paint()
-        ..color = AppColors.softBorder
+        ..color = trackColor
         ..style = PaintingStyle.stroke
         ..strokeWidth = 14
         ..strokeCap = StrokeCap.round,
@@ -252,7 +272,9 @@ class _SpeedGaugePainter extends CustomPainter {
       sweep * fraction,
       false,
       Paint()
-        ..color = AppColors.forestGreen
+        ..shader = const LinearGradient(
+          colors: [AppColors.cyanSky, AppColors.skyViolet],
+        ).createShader(rect)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 14
         ..strokeCap = StrokeCap.round,
@@ -272,7 +294,7 @@ class _SpeedGaugePainter extends CustomPainter {
         inner,
         outer,
         Paint()
-          ..color = AppColors.mutedText
+          ..color = tickColor.withValues(alpha: 0.7)
           ..strokeWidth = tick % 4 == 0 ? 2 : 1,
       );
     }
@@ -286,14 +308,16 @@ class _SpeedGaugePainter extends CustomPainter {
       center,
       needle,
       Paint()
-        ..color = AppColors.burntOrange
+        ..color = AppColors.peachAmber
         ..strokeWidth = 4
         ..strokeCap = StrokeCap.round,
     );
-    canvas.drawCircle(center, 7, Paint()..color = AppColors.burntOrange);
+    canvas.drawCircle(center, 7, Paint()..color = AppColors.peachAmber);
   }
 
   @override
   bool shouldRepaint(_SpeedGaugePainter oldDelegate) =>
-      oldDelegate.speed != speed || oldDelegate.maxSpeed != maxSpeed;
+      oldDelegate.speed != speed ||
+      oldDelegate.maxSpeed != maxSpeed ||
+      oldDelegate.trackColor != trackColor;
 }
