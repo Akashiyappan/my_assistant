@@ -18,6 +18,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
   late DateTime _selectedDate;
   late TimeOfDay _selectedTime;
   bool _saving = false;
+  String _repeat = 'never';
 
   @override
   void initState() {
@@ -67,7 +68,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
     setState(() => _saving = true);
     final reminder = ref
         .read(utilitiesProvider.notifier)
-        .addReminder(title, _scheduledAt);
+        .addReminder(title, _scheduledAt, repeat: _repeat);
     var scheduled = false;
     try {
       scheduled = await ReminderNotifications.instance.schedule(
@@ -133,6 +134,25 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                     icon: const Icon(Icons.schedule_rounded),
                     label: Text('Time · ${_selectedTime.format(context)}'),
                   ),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    initialValue: _repeat,
+                    decoration: const InputDecoration(labelText: 'Repeat'),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'never',
+                        child: Text('Does not repeat'),
+                      ),
+                      DropdownMenuItem(value: 'daily', child: Text('Daily')),
+                      DropdownMenuItem(value: 'weekly', child: Text('Weekly')),
+                      DropdownMenuItem(
+                        value: 'monthly',
+                        child: Text('Monthly'),
+                      ),
+                    ],
+                    onChanged: (value) =>
+                        setState(() => _repeat = value ?? 'never'),
+                  ),
                   const SizedBox(height: 12),
                   PrimaryButton(
                     label: _saving ? 'Setting reminder…' : 'Set Reminder',
@@ -161,12 +181,37 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                       Icons.notifications_active_outlined,
                       color: AppColors.forestGreen,
                     ),
-                    title: Text(reminder.title),
-                    subtitle: Text(_formatDateTime(reminder.scheduledAt)),
-                    trailing: IconButton(
-                      tooltip: 'Delete reminder',
-                      onPressed: () => notifier.deleteReminder(reminder.id),
-                      icon: const Icon(Icons.delete_outline_rounded),
+                    title: Text(
+                      reminder.title,
+                      style: TextStyle(
+                        decoration: reminder.completed
+                            ? TextDecoration.lineThrough
+                            : null,
+                      ),
+                    ),
+                    subtitle: Text(
+                      '${_formatDateTime(reminder.scheduledAt)} · ${reminder.repeat}',
+                    ),
+                    trailing: Wrap(
+                      children: [
+                        IconButton(
+                          tooltip: reminder.completed
+                              ? 'Mark incomplete'
+                              : 'Complete',
+                          onPressed: () =>
+                              notifier.toggleReminderCompleted(reminder.id),
+                          icon: Icon(
+                            reminder.completed
+                                ? Icons.check_circle
+                                : Icons.circle_outlined,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Delete reminder',
+                          onPressed: () => notifier.deleteReminder(reminder.id),
+                          icon: const Icon(Icons.delete_outline_rounded),
+                        ),
+                      ],
                     ),
                   ),
                 ),

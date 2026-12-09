@@ -1,5 +1,9 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../platform/firebase_state_store.dart';
 import '../../theme/app_theme.dart';
@@ -19,6 +23,7 @@ class _ExpenseGroupsScreenState extends ConsumerState<ExpenseGroupsScreen> {
   final _titleCtrl = TextEditingController();
   final _amountCtrl = TextEditingController();
   final _paidByCtrl = TextEditingController();
+  final _participantsCtrl = TextEditingController();
 
   String? _selectedGroupId;
 
@@ -27,6 +32,7 @@ class _ExpenseGroupsScreenState extends ConsumerState<ExpenseGroupsScreen> {
     _titleCtrl.dispose();
     _amountCtrl.dispose();
     _paidByCtrl.dispose();
+    _participantsCtrl.dispose();
     super.dispose();
   }
 
@@ -54,26 +60,77 @@ class _ExpenseGroupsScreenState extends ConsumerState<ExpenseGroupsScreen> {
       );
       return;
     }
+    final group = ref
+        .read(utilitiesProvider)
+        .expenseGroups
+        .where((item) => item.id == groupId)
+        .firstOrNull;
+    if ((group?.memberCount ?? 1) > 1 && _paidByCtrl.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Enter who paid so the group settlement can be calculated.',
+          ),
+        ),
+      );
+      return;
+    }
 
-    final backedUp = await ref.read(utilitiesProvider.notifier).addExpense(
+    final backedUp = await ref
+        .read(utilitiesProvider.notifier)
+        .addExpense(
           groupId: groupId,
           title: title,
           amount: amount,
           paidBy: _paidByCtrl.text,
+          participants: _participantsCtrl.text.split(','),
         );
     _titleCtrl.clear();
     _amountCtrl.clear();
     _paidByCtrl.clear();
+    _participantsCtrl.clear();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(backedUp
-              ? 'Expense saved and backed up to Firebase.'
-              : 'Expense saved on this device. Firebase backup failed: '
-                  '${FirebaseStateStore.instance.lastWriteError ?? 'Unknown error'}'),
+          content: Text(
+            backedUp
+                ? 'Expense saved and backed up to Firebase.'
+                : 'Expense saved on this device. Firebase backup failed: '
+                      '${FirebaseStateStore.instance.lastWriteError ?? 'Unknown error'}',
+          ),
         ),
       );
     }
+  }
+
+  Future<void> _exportCsv(List<ExpenseEntry> expenses, String groupName) async {
+    String quote(String value) => '"${value.replaceAll('"', '""')}"';
+    final rows = <List<String>>[
+      ['Group', 'Title', 'Amount', 'Paid by', 'Split among', 'Date'],
+      ...expenses.map(
+        (entry) => [
+          groupName,
+          entry.title,
+          entry.amount.toStringAsFixed(2),
+          entry.paidBy,
+          entry.participants.join('; '),
+          entry.createdAt.toIso8601String(),
+        ],
+      ),
+    ];
+    final csv = rows.map((row) => row.map(quote).join(',')).join('\r\n');
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [
+          XFile.fromData(
+            Uint8List.fromList([0xEF, 0xBB, 0xBF, ...utf8.encode(csv)]),
+            name: 'expenses.csv',
+            mimeType: 'text/csv',
+          ),
+        ],
+        text: 'Expense export · $groupName',
+      ),
+    );
   }
 
   @override
@@ -81,12 +138,68 @@ class _ExpenseGroupsScreenState extends ConsumerState<ExpenseGroupsScreen> {
     final state = ref.watch(utilitiesProvider);
     final notifier = ref.read(utilitiesProvider.notifier);
     final groups = state.expenseGroups;
-    final activeGroup = groups.where((g) => g.id == _selectedGroupId).firstOrNull ??
+    final activeGroup =
+        groups.where((g) => g.id == _selectedGroupId).firstOrNull ??
         groups.first;
-    final groupExpenses =
-        state.expenses.where((e) => e.groupId == activeGroup.id).toList();
+    final groupExpenses = state.expenses
+        .where((e) => e.groupId == activeGroup.id)
+        .toList();
     final groupTotal = state.totalForGroup(activeGroup.id);
     final perPerson = groupTotal / activeGroup.memberCount;
+    final balances = <String, double>{};
+    for (final expense in groupExpenses) {
+      final members = expense.participants.isEmpty
+          ? [
+              if (expense.paidBy.isNotEmpty) expense.paidBy,
+              ...List<String>.generate(
+                activeGroup.memberCount - (expense.paidBy.isNotEmpty ? 1 : 0),
+                (i) => 'Member ${i + 1}',
+              ),
+            ]
+          : expense.participants;
+      if (members.isEmpty) continue;
+      if (expense.paidBy.isNotEmpty) {
+        balances[expense.paidBy] =
+            (balances[expense.paidBy] ?? 0) + expense.amount;
+      }
+      for (final member in members) {
+        balances[member] =
+            (balances[member] ?? 0) - expense.amount / members.length;
+      }
+    }
+    final debtors = balances.entries
+        .where((entry) => entry.value < -.005)
+        .map((entry) => MapEntry(entry.key, -entry.value))
+        .toList();
+    final creditors = balances.entries
+        .where((entry) => entry.value > .005)
+        .map((entry) => MapEntry(entry.key, entry.value))
+        .toList();
+    final settlements = <({String from, String to, double amount})>[];
+    var debtorIndex = 0;
+    var creditorIndex = 0;
+    while (debtorIndex < debtors.length && creditorIndex < creditors.length) {
+      final amount = debtors[debtorIndex].value < creditors[creditorIndex].value
+          ? debtors[debtorIndex].value
+          : creditors[creditorIndex].value;
+      if (amount > .005) {
+        settlements.add((
+          from: debtors[debtorIndex].key,
+          to: creditors[creditorIndex].key,
+          amount: amount,
+        ));
+      }
+      debtors[debtorIndex] = MapEntry(
+        debtors[debtorIndex].key,
+        debtors[debtorIndex].value - amount,
+      );
+      creditors[creditorIndex] = MapEntry(
+        creditors[creditorIndex].key,
+        creditors[creditorIndex].value - amount,
+      );
+      if (debtors[debtorIndex].value < .005) debtorIndex++;
+      if (creditors[creditorIndex].value < .005) creditorIndex++;
+    }
 
     return AppScaffold(
       body: ListView(
@@ -109,6 +222,24 @@ class _ExpenseGroupsScreenState extends ConsumerState<ExpenseGroupsScreen> {
             icon: Icons.account_balance_wallet_outlined,
             useTerracotta: true,
           ),
+          if (settlements.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.md),
+            const SectionHeader(title: 'Settle up'),
+            Card(
+              child: Column(
+                children: settlements
+                    .map(
+                      (entry) => ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.call_made),
+                        title: Text('${entry.from} pays ${entry.to}'),
+                        trailing: Text(entry.amount.toStringAsFixed(2)),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpacing.md),
 
           // Group selector chips
@@ -146,8 +277,7 @@ class _ExpenseGroupsScreenState extends ConsumerState<ExpenseGroupsScreen> {
                       final ok = await CustomDialog.showConfirmation(
                         context,
                         title: 'Delete "${activeGroup.name}"?',
-                        message:
-                            'This will remove the group and all expenses inside it.',
+                        message: 'This will remove the group and all expenses inside it.',
                         confirmLabel: 'Delete',
                         isDestructive: true,
                       );
@@ -163,6 +293,15 @@ class _ExpenseGroupsScreenState extends ConsumerState<ExpenseGroupsScreen> {
                   )
                 : null,
           ),
+          if (groupExpenses.isNotEmpty)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () => _exportCsv(groupExpenses, activeGroup.name),
+                icon: const Icon(Icons.file_download_outlined),
+                label: const Text('Export expenses CSV'),
+              ),
+            ),
           const SizedBox(height: AppSpacing.md),
 
           // Add Expense Form
@@ -205,7 +344,7 @@ class _ExpenseGroupsScreenState extends ConsumerState<ExpenseGroupsScreen> {
                           child: TextField(
                             controller: _paidByCtrl,
                             decoration: const InputDecoration(
-                              labelText: 'Paid by (optional)',
+                              labelText: 'Paid by',
                               hintText: 'Name',
                             ),
                           ),
@@ -213,6 +352,16 @@ class _ExpenseGroupsScreenState extends ConsumerState<ExpenseGroupsScreen> {
                       ],
                     ],
                   ),
+                  if (activeGroup.memberCount > 1) ...[
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _participantsCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Split among (comma-separated names)',
+                        hintText: 'Alice, Bob (blank uses group members)',
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   PrimaryButton(
                     label: 'Add Expense',
@@ -231,7 +380,8 @@ class _ExpenseGroupsScreenState extends ConsumerState<ExpenseGroupsScreen> {
           if (groupExpenses.isEmpty)
             const StatusCard(
               title: 'No expenses in this group yet',
-              statusText: 'Add an expense above to calculate totals and splits.',
+              statusText:
+                  'Add an expense above to calculate totals and splits.',
               icon: Icons.receipt_long_outlined,
             )
           else

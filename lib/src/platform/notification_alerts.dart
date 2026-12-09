@@ -67,7 +67,7 @@ class NotificationAlerts implements JourneyAlerts {
     final title = 'Wake up! Near ${journey.destination.name}';
     final distance = journey.lastDistanceMeters;
     final body = distance == null
-        ? 'You are within 5 km of your destination.'
+        ? 'You are within ${(journey.alarmRadiusMeters / 1000).toStringAsFixed(journey.alarmRadiusMeters % 1000 == 0 ? 0 : 1)} km of your destination.'
         : '${(distance / 1000).toStringAsFixed(1)} km to your destination.';
     if (!_isAndroid) {
       await IosJourneyBridge.ring(journey.id, title, body);

@@ -49,10 +49,18 @@ class Journey {
     this.failures = 0,
     this.impreciseHits = 0,
     this.problem,
+    this.alarmRadiusMeters = 5000,
   });
 
-  factory Journey.start(Destination destination, DateTime now) =>
-      Journey(id: '${now.microsecondsSinceEpoch}', destination: destination);
+  factory Journey.start(
+    Destination destination,
+    DateTime now, {
+    double alarmRadiusMeters = 5000,
+  }) => Journey(
+    id: '${now.microsecondsSinceEpoch}',
+    destination: destination,
+    alarmRadiusMeters: alarmRadiusMeters,
+  );
 
   factory Journey.fromJson(Map<String, dynamic> json) => Journey(
     id: json['id'] as String,
@@ -66,6 +74,7 @@ class Journey {
     failures: json['failures'] as int,
     impreciseHits: json['impreciseHits'] as int,
     problem: json['problem'] as String?,
+    alarmRadiusMeters: (json['alarmRadiusMeters'] as num?)?.toDouble() ?? 5000,
   );
 
   final String id;
@@ -83,6 +92,7 @@ class Journey {
 
   /// User facing description of why the last check failed.
   final String? problem;
+  final double alarmRadiusMeters;
 
   static DateTime? _date(Object? value) =>
       value == null ? null : DateTime.parse(value as String);
@@ -97,6 +107,7 @@ class Journey {
     required int failures,
     required int impreciseHits,
     String? problem,
+    double? alarmRadiusMeters,
   }) => Journey(
     id: id,
     destination: destination,
@@ -107,6 +118,7 @@ class Journey {
     failures: failures,
     impreciseHits: impreciseHits,
     problem: problem,
+    alarmRadiusMeters: alarmRadiusMeters ?? this.alarmRadiusMeters,
   );
 
   Map<String, dynamic> toJson() => {
@@ -119,5 +131,6 @@ class Journey {
     'failures': failures,
     'impreciseHits': impreciseHits,
     'problem': problem,
+    'alarmRadiusMeters': alarmRadiusMeters,
   };
 }

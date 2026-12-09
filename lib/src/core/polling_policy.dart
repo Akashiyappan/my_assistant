@@ -13,7 +13,10 @@ abstract final class PollingPolicy {
   static const int impreciseHitsToAlarm = 3;
 
   /// Time until the next check, or `null` when the alarm must be triggered.
-  static Duration? intervalFor(double distanceMeters) {
+  static Duration? intervalFor(
+    double distanceMeters, {
+    double alarmRadiusMeters = 5000,
+  }) {
     if (distanceMeters > 100000) return const Duration(minutes: 30);
     if (distanceMeters > 50000) return const Duration(minutes: 15);
     if (distanceMeters > 25000) return const Duration(minutes: 2);
@@ -41,13 +44,18 @@ abstract final class PollingPolicy {
 
   /// Delay before retrying after a failed or untrusted check. Never longer
   /// than the normal interval for the last known distance.
-  static Duration retryDelay(double? lastDistanceMeters, int failures) {
+  static Duration retryDelay(
+    double? lastDistanceMeters,
+    int failures, {
+    double alarmRadiusMeters = 5000,
+  }) {
     final backoff = failures <= 5
         ? const Duration(seconds: 30)
         : const Duration(minutes: 2);
     if (lastDistanceMeters == null) return backoff;
     final normal =
-        intervalFor(lastDistanceMeters) ?? const Duration(seconds: 15);
+        intervalFor(lastDistanceMeters, alarmRadiusMeters: alarmRadiusMeters) ??
+        const Duration(seconds: 15);
     return normal < backoff ? normal : backoff;
   }
 }

@@ -16,6 +16,7 @@ class PrefsJourneyStore implements JourneyStore {
   static const _journey = 'journey';
   static const _cleared = 'cleared_journey_id';
   static const _destination = 'last_destination';
+  static const _savedDestinations = 'saved_destinations.v1';
 
   final SharedPreferencesAsync _prefs;
 
@@ -63,6 +64,35 @@ class PrefsJourneyStore implements JourneyStore {
     await _prefs.setString(_destination, jsonEncode(destination.toJson()));
     unawaited(
       FirebaseStateStore.instance.writeLastDestination(destination.toJson()),
+    );
+  }
+
+  Future<List<Destination>> loadSavedDestinations() async {
+    final raw = await _prefs.getString(_savedDestinations);
+    if (raw == null) return const [];
+    try {
+      return (jsonDecode(raw) as List<dynamic>)
+          .whereType<Map<String, dynamic>>()
+          .map(Destination.fromJson)
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> saveSavedDestination(Destination destination) async {
+    final saved = await loadSavedDestinations();
+    final next = [
+      destination,
+      ...saved.where(
+        (item) =>
+            item.latitude != destination.latitude ||
+            item.longitude != destination.longitude,
+      ),
+    ].take(10);
+    await _prefs.setString(
+      _savedDestinations,
+      jsonEncode(next.map((item) => item.toJson()).toList()),
     );
   }
 

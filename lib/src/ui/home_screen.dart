@@ -14,6 +14,9 @@ import 'screens/activity_screen.dart';
 import 'screens/all_utilities_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/document_reader_screen.dart';
+import 'screens/expense_groups_screen.dart';
+import 'screens/quick_notes_screen.dart';
+import 'screens/reminders_screen.dart';
 import 'screens/utility_navigator.dart';
 import 'travel_alarm_screen.dart';
 import 'utilities/utilities_provider.dart';
@@ -139,6 +142,53 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         final visibleUtilities = UtilityCatalog.all
             .where((u) => u.matches(_searchQuery))
             .toList();
+        final query = _searchQuery.trim().toLowerCase();
+        final matches = <({String title, String subtitle, Widget screen})>[
+          ...utilState.quickNotes
+              .where(
+                (item) => '${item.title} ${item.content}'
+                    .toLowerCase()
+                    .contains(query),
+              )
+              .map(
+                (item) => (
+                  title: item.title,
+                  subtitle: item.content,
+                  screen: const QuickNotesScreen(),
+                ),
+              ),
+          ...utilState.expenseGroups
+              .where((item) => item.name.toLowerCase().contains(query))
+              .map(
+                (item) => (
+                  title: item.name,
+                  subtitle: 'Expense group',
+                  screen: const ExpenseGroupsScreen(),
+                ),
+              ),
+          ...utilState.expenses
+              .where(
+                (item) => '${item.title} ${item.paidBy} ${item.amount}'
+                    .toLowerCase()
+                    .contains(query),
+              )
+              .map(
+                (item) => (
+                  title: item.title,
+                  subtitle: 'Expense · ${item.amount.toStringAsFixed(2)}',
+                  screen: const ExpenseGroupsScreen(),
+                ),
+              ),
+          ...utilState.reminders
+              .where((item) => item.title.toLowerCase().contains(query))
+              .map(
+                (item) => (
+                  title: item.title,
+                  subtitle: 'Reminder · ${item.scheduledAt}',
+                  screen: const RemindersScreen(),
+                ),
+              ),
+        ];
 
         String? cardSubtitle(String id) => switch (id) {
           UtilityIds.destinationAlarm =>
@@ -172,6 +222,42 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               onChanged: (value) => setState(() => _searchQuery = value),
             ),
             const SizedBox(height: AppSpacing.lg),
+
+            if (query.isNotEmpty) ...[
+              SectionHeader(title: 'Saved items (${matches.length})'),
+              if (matches.isEmpty)
+                const StatusCard(
+                  title: 'No saved items matched',
+                  statusText: 'Try another word or phrase.',
+                  icon: Icons.search_off_rounded,
+                )
+              else
+                ...matches
+                    .take(8)
+                    .map(
+                      (match) => Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.search_rounded),
+                          title: Text(
+                            match.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(
+                            match.subtitle,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => match.screen,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+              const SizedBox(height: AppSpacing.md),
+            ],
 
             if (journey != null) ...[
               SectionHeader(

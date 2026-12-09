@@ -45,6 +45,7 @@ class ExpenseEntry {
     required this.amount,
     required this.createdAt,
     this.paidBy = '',
+    this.participants = const [],
   });
 
   final String id;
@@ -52,6 +53,10 @@ class ExpenseEntry {
   final String title;
   final double amount;
   final String paidBy;
+
+  /// Names included in this expense's equal split. Empty keeps the legacy
+  /// group-wide split behavior.
+  final List<String> participants;
   final DateTime createdAt;
 
   Map<String, dynamic> toJson() => {
@@ -60,6 +65,7 @@ class ExpenseEntry {
     'title': title,
     'amount': amount,
     'paidBy': paidBy,
+    'participants': participants,
     'createdAt': createdAt.toIso8601String(),
   };
 
@@ -69,6 +75,11 @@ class ExpenseEntry {
     title: json['title'] as String,
     amount: (json['amount'] as num).toDouble(),
     paidBy: json['paidBy'] as String? ?? '',
+    participants:
+        (json['participants'] as List<dynamic>?)
+            ?.whereType<String>()
+            .toList() ??
+        const [],
     createdAt:
         DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
   );
@@ -150,6 +161,8 @@ class ReminderEntry {
     required this.title,
     required this.scheduledAt,
     required this.createdAt,
+    this.repeat = 'never',
+    this.completed = false,
   });
 
   final String id;
@@ -157,11 +170,17 @@ class ReminderEntry {
   final DateTime scheduledAt;
   final DateTime createdAt;
 
+  /// One of never, daily, weekly, or monthly.
+  final String repeat;
+  final bool completed;
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'title': title,
     'scheduledAt': scheduledAt.toIso8601String(),
     'createdAt': createdAt.toIso8601String(),
+    'repeat': repeat,
+    'completed': completed,
   };
 
   static ReminderEntry fromJson(Map<String, dynamic> json) => ReminderEntry(
@@ -172,6 +191,8 @@ class ReminderEntry {
         DateTime.now(),
     createdAt:
         DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
+    repeat: json['repeat'] as String? ?? 'never',
+    completed: json['completed'] as bool? ?? false,
   );
 }
 
@@ -224,6 +245,13 @@ class UtilitiesState {
   double totalForGroup(String groupId) => expenses
       .where((e) => e.groupId == groupId)
       .fold<double>(0, (sum, item) => sum + item.amount);
+
+  List<String> get searchableRecords => [
+    ...quickNotes.map((item) => '${item.title} ${item.content}'),
+    ...expenses.map((item) => '${item.title} ${item.paidBy} ${item.amount}'),
+    ...expenseGroups.map((item) => item.name),
+    ...reminders.map((item) => item.title),
+  ];
 
   double get grandTotalExpenses =>
       expenses.fold<double>(0, (sum, item) => sum + item.amount);
@@ -335,13 +363,15 @@ class UtilitiesNotifier extends Notifier<UtilitiesState> {
   Future<void> _restoreReminderNotifications(
     Iterable<ReminderEntry> reminders,
   ) => ReminderNotifications.instance.rescheduleAll(
-    reminders.map(
-      (reminder) => (
-        id: reminder.id,
-        title: reminder.title,
-        scheduledAt: reminder.scheduledAt,
-      ),
-    ),
+    reminders
+        .where((reminder) => !reminder.completed)
+        .map(
+          (reminder) => (
+            id: reminder.id,
+            title: reminder.title,
+            scheduledAt: reminder.scheduledAt,
+          ),
+        ),
   );
 
   Future<bool> _save() async {
@@ -412,6 +442,7 @@ class UtilitiesNotifier extends Notifier<UtilitiesState> {
     required String title,
     required double amount,
     String paidBy = '',
+    List<String> participants = const [],
   }) {
     final entry = ExpenseEntry(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
@@ -419,6 +450,11 @@ class UtilitiesNotifier extends Notifier<UtilitiesState> {
       title: title.trim(),
       amount: amount,
       paidBy: paidBy.trim(),
+      participants: participants
+          .map((name) => name.trim())
+          .where((name) => name.isNotEmpty)
+          .toSet()
+          .toList(),
       createdAt: DateTime.now(),
     );
     final groupName =
@@ -529,13 +565,18 @@ class UtilitiesNotifier extends Notifier<UtilitiesState> {
     _save();
   }
 
-  ReminderEntry addReminder(String title, DateTime scheduledAt) {
+  ReminderEntry addReminder(
+    String title,
+    DateTime scheduledAt, {
+    String repeat = 'never',
+  }) {
     final now = DateTime.now();
     final reminder = ReminderEntry(
       id: now.microsecondsSinceEpoch.toString(),
       title: title.trim(),
       scheduledAt: scheduledAt,
       createdAt: now,
+      repeat: repeat,
     );
     final reminders = [...state.reminders, reminder]
       ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
@@ -559,6 +600,114 @@ class UtilitiesNotifier extends Notifier<UtilitiesState> {
     );
     _save();
   }
+
+  void toggleReminderCompleted(String id) {
+    final reminders = state.reminders.map((reminder) {
+      if (reminder.id != id) return reminder;
+      final next = _nextOccurrence(reminder.scheduledAt, reminder.repeat);
+      if (!reminder.completed && next != null) {
+        unawaited(ReminderNotifications.instance.cancel(id));
+        final updatedId = DateTime.now().microsecondsSinceEpoch.toString();
+        unawaited(
+          ReminderNotifications.instance.schedule(
+            id: updatedId,
+            title: reminder.title,
+            scheduledAt: next,
+          ),
+        );
+        return ReminderEntry(
+          id: updatedId,
+          title: reminder.title,
+          scheduledAt: next,
+          createdAt: reminder.createdAt,
+          repeat: reminder.repeat,
+        );
+      }
+      if (!reminder.completed) {
+        unawaited(ReminderNotifications.instance.cancel(id));
+      } else if (reminder.scheduledAt.isAfter(DateTime.now())) {
+        unawaited(
+          ReminderNotifications.instance.schedule(
+            id: reminder.id,
+            title: reminder.title,
+            scheduledAt: reminder.scheduledAt,
+          ),
+        );
+      }
+      return ReminderEntry(
+        id: reminder.id,
+        title: reminder.title,
+        scheduledAt: reminder.scheduledAt,
+        createdAt: reminder.createdAt,
+        repeat: reminder.repeat,
+        completed: !reminder.completed,
+      );
+    }).toList();
+    state = state.copyWith(reminders: reminders);
+    _save();
+  }
+
+  DateTime? _nextOccurrence(DateTime current, String repeat) {
+    final now = DateTime.now();
+    var next = switch (repeat) {
+      'daily' => current.add(const Duration(days: 1)),
+      'weekly' => current.add(const Duration(days: 7)),
+      'monthly' => _addMonth(current),
+      _ => null,
+    };
+    while (next != null && !next.isAfter(now)) {
+      next = switch (repeat) {
+        'daily' => next.add(const Duration(days: 1)),
+        'weekly' => next.add(const Duration(days: 7)),
+        'monthly' => _addMonth(next),
+        _ => null,
+      };
+    }
+    return next;
+  }
+
+  DateTime _addMonth(DateTime value) {
+    final first = DateTime(value.year, value.month + 1, 1);
+    final lastDay = DateTime(first.year, first.month + 1, 0).day;
+    return DateTime(
+      first.year,
+      first.month,
+      value.day.clamp(1, lastDay),
+      value.hour,
+      value.minute,
+    );
+  }
+
+  /// Validates an exported document before replacing local structured data.
+  Future<bool> importBackup(String source) async {
+    final decoded = jsonDecode(source);
+    if (decoded is! Map<String, dynamic> ||
+        decoded['schemaVersion'] != 1 ||
+        decoded['data'] is! Map<String, dynamic>) {
+      throw const FormatException(
+        'This is not a supported Sky Assistant backup.',
+      );
+    }
+    final imported = _stateFromJson(decoded['data'] as Map<String, dynamic>);
+    if (imported.expenseGroups.isEmpty &&
+        imported.quickNotes.isEmpty &&
+        imported.expenses.isEmpty &&
+        imported.reminders.isEmpty) {
+      throw const FormatException('The backup contains no supported data.');
+    }
+    state = imported;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_storageKey, jsonEncode(_stateToJson(imported)));
+    await _restoreReminderNotifications(imported.reminders);
+    return FirebaseStateStore.instance.write(_stateToJson(imported));
+  }
+
+  String exportBackup() => const JsonEncoder.withIndent('  ').convert({
+    'app': 'Sky Assistant',
+    'schemaVersion': 1,
+    'exportedAt': DateTime.now().toIso8601String(),
+    'data': _stateToJson(state),
+  });
 
   void deleteVoiceNote(String id) {
     state = state.copyWith(

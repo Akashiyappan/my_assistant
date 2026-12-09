@@ -1,7 +1,6 @@
 import 'package:flutter/services.dart';
 
 import '../core/journey.dart';
-import '../core/polling_policy.dart';
 
 /// Native iOS region monitoring and alarm. See `ios/Runner/AppDelegate.swift`.
 abstract final class IosJourneyBridge {
@@ -15,7 +14,7 @@ abstract final class IosJourneyBridge {
         'name': journey.destination.name,
         'latitude': journey.destination.latitude,
         'longitude': journey.destination.longitude,
-        'radius': PollingPolicy.alarmRadiusMeters,
+        'radius': journey.alarmRadiusMeters,
       }) ??
       false;
 

@@ -41,6 +41,7 @@ abstract class JourneyController extends ChangeNotifier {
 
   Journey? journey;
   Destination? lastDestination;
+  List<Destination> savedDestinations = const [];
 
   /// A limitation of the current setup the user should know about.
   String? warning;
@@ -48,16 +49,26 @@ abstract class JourneyController extends ChangeNotifier {
   Future<void> refresh() async {
     journey = await _store.load();
     lastDestination = await _store.loadLastDestination();
+    savedDestinations = await (_store as PrefsJourneyStore)
+        .loadSavedDestinations();
     notifyListeners();
   }
 
-  Future<void> start(Destination destination) async {
+  Future<void> start(
+    Destination destination, {
+    double alarmRadiusMeters = 5000,
+  }) async {
     if (await _store.load() != null) return;
     await _ensurePermissions();
     // Nothing left over from an earlier journey may serve the new one.
     await _halt();
-    final created = Journey.start(destination, DateTime.now());
+    final created = Journey.start(
+      destination,
+      DateTime.now(),
+      alarmRadiusMeters: alarmRadiusMeters,
+    );
     await _store.saveLastDestination(destination);
+    await (_store as PrefsJourneyStore).saveSavedDestination(destination);
     await _store.save(created);
     try {
       await _launch(created);

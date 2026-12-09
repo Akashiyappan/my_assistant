@@ -1,95 +1,39 @@
 # Sky Assistant
 
-Rings a loud alarm, with vibration and a notification, when you get within 5 km
-of a destination. Location is read with single one-shot fixes at an interval
-that shortens as you get closer. No maps, streams, history or backend.
+Sky Assistant is a Flutter utility app for travel, media, productivity, and everyday finance.
 
-## Checking intervals
+## Features
 
-| Distance to destination | Next check | Requested accuracy |
-|---|---|---|
-| Above 100 km | 30 minutes | low |
-| 50–100 km | 15 minutes | low |
-| 25–50 km | 2 minutes | medium |
-| 10–25 km | 1 minute | medium |
-| 5–10 km | 30 seconds | high |
-| 5 km or less | alarm | |
+- **Destination Alarm:** adaptive location checks, background monitoring, reusable recent destinations, and a configurable 1, 2, 5, or 10 km arrival radius.
+- **GPS Speedometer:** live GPS speed in km/h or mph.
+- **Video to Audio:** extracts audio from supported video files.
+- **Quick Notes:** create, edit, pin, and search notes.
+- **Smart Reminders:** schedule one-time or daily, weekly, and monthly reminders; mark reminders complete.
+- **Expense Calculator:** organize expenses by group, split an expense among named participants, and review net settle-up balances.
+- **Document Reader:** open supported PDF, Word, and PowerPoint files.
+- **Data portability:** export structured notes, reminders, groups, expenses, and recent activity as JSON and restore a backup from Settings.
+- **Saved-item search:** search notes, expenses, expense groups, and reminders from the home search field.
 
-The first check, and any check after a failure, uses high accuracy. A low or
-medium request that times out is repeated once with high accuracy. Rules are in
-`lib/src/core/polling_policy.dart`.
+## Storage and privacy
 
-## Accuracy and failures
+Structured utility data is stored locally and backed up to Cloud Firestore when Firebase is configured. Anonymous Firebase sign-in currently ties cloud data to the installation; it does not support account-based cross-device recovery. Use **Settings → Export backup** to move a copy between installations. Media files and active journey state remain on the device.
 
-- A fix is trusted if its error is at most 5 km (beyond 50 km away), 1 km
-  (10–50 km) or 200 m (closer). Fixes older than 2 minutes are rejected.
-- An imprecise fix still rings if its whole error circle is inside the radius,
-  or after 3 in a row inside it.
-- GPS off, permission removed, no signal: the journey stays armed, a warning is
-  posted, and the check is retried (30 s, slowing to 2 min after 5 failures,
-  never slower than the normal interval).
+Configure Firebase Authentication with Anonymous sign-in and create a Cloud Firestore database. Deploy the included rules with `firebase deploy --only firestore:rules`.
 
-## Background behaviour
+## Destination alarm behavior
 
-### Android
+Android uses a location foreground service and adaptive one-shot checks. It may require background location and battery-optimization exemption to keep checking after the app leaves the foreground. Force-stopping the app cancels monitoring.
 
-A location foreground service runs the checks. Each check schedules the next one
-with a one-shot timer. The service holds a partial wake lock so the timer fires
-with the screen off; this costs some battery even between checks. It restarts
-after being killed or after a reboot (reboot needs "Allow all the time"
-location). If a check is overdue by 3 minutes, a scheduled watchdog
-notification warns the user.
+iOS uses adaptive checks while the app is open, plus native region monitoring and significant location changes in the background. iOS determines when background events are delivered, so region alerts can arrive late. The alarm is delivered through notifications; Focus and silent settings may affect audibility.
 
-Force-stopping the app cancels everything, including the watchdog. Some vendor
-battery managers behave the same way.
+Location checks use higher accuracy as the destination approaches. Outdated or low-confidence fixes are retried. Notification and location permission guidance is available in Settings.
 
-### iOS
+## Build
 
-iOS does not run timers for suspended apps, and this app does not claim it does.
-
-- While the app is running in the foreground: the adaptive schedule above.
-- Otherwise: native region monitoring (5 km around the destination) and
-  significant location changes. These need "Always" location access.
-- The alarm is a series of 10 notifications, 30 s apart, with a 28 s sound. The
-  silent switch and Focus modes can mute it. Overriding them needs Apple's
-  Critical Alerts entitlement.
-- Region events can arrive late, typically after crossing well into the region.
-
-## Known limit of the interval table
-
-Above 100 km the next check is 30 minutes away. Anything faster than about
-190 km/h that starts just over 100 km out could pass the 5 km mark before it.
-
-## Build and test
-
-```
-flutter test
+```sh
+flutter pub get
 flutter build apk --debug
-flutter build apk --release --split-per-abi
+flutter build appbundle --release
 ```
 
-For a Google Play release, use `flutter build appbundle --release` so Play can
-deliver only the device's native architecture. The split APK command above
-creates separate APKs; most Android phones use `app-arm64-v8a-release.apk`.
-
-iOS must be built on macOS.
-
-Before publishing to a store: confirm the application id is the permanent ID
-you want to publish, configure release signing, and expect review questions
-about background location, exact battery optimisation exemption and full
-screen intent permissions.
-
-## Firebase backup
-
-Android uses the Firebase app registered as `com.sky.helper` in project
-`sky-helper-f8689`. The app backs up structured utility data (expense groups,
-expenses, voice notes and recent activity) to the signed-in user's Firestore
-document, as well as the last selected destination. With the current anonymous
-sign-in setup, that account is specific to this installation; it does not
-provide cross-device recovery. Active alarm state and media files stay on the
-device and are not stored in Firestore.
-
-Before cloud backup works, create a Cloud Firestore database in the Firebase
-console, enable **Authentication → Sign-in method → Anonymous**, and deploy the
-included rules with `firebase deploy --only firestore:rules`. If Firebase is
-unavailable, the app continues using its local preferences store.
+iOS builds require macOS. Before publishing, configure the permanent application ID and release signing, and review the platform permission declarations for background location and notifications.

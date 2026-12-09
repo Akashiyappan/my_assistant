@@ -14,6 +14,7 @@ class FirebaseStateStore {
   static Future<void> _writeQueue = Future<void>.value();
 
   String? lastWriteError;
+  DateTime? lastSuccessfulWriteAt;
 
   Future<({bool available, Map<String, dynamic>? data})> read() async {
     return readDocument('utilities');
@@ -74,12 +75,15 @@ class FirebaseStateStore {
           .doc(documentId);
       final write = _writeQueue
           .catchError((Object _) {})
-          .then((_) => reference.set({
-                ...data,
-                'updatedAt': FieldValue.serverTimestamp(),
-              }));
+          .then(
+            (_) => reference.set({
+              ...data,
+              'updatedAt': FieldValue.serverTimestamp(),
+            }),
+          );
       _writeQueue = write;
       await write;
+      lastSuccessfulWriteAt = DateTime.now();
       return true;
     } catch (error) {
       if (error is FirebaseAuthException &&

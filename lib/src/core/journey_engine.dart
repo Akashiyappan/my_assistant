@@ -47,10 +47,10 @@ class JourneyEngine {
     }
 
     final distance = location.distanceMeters(fix, journey.destination);
-    final inside = distance <= PollingPolicy.alarmRadiusMeters;
+    final inside = distance <= journey.alarmRadiusMeters;
     final precise = fix.errorMeters <= PollingPolicy.maxErrorFor(distance);
     final certainlyInside =
-        distance + fix.errorMeters <= PollingPolicy.alarmRadiusMeters;
+        distance + fix.errorMeters <= journey.alarmRadiusMeters;
 
     if ((inside && precise) || certainlyInside) return _ring(journey, distance);
 
@@ -66,7 +66,10 @@ class JourneyEngine {
       );
     }
 
-    final interval = PollingPolicy.intervalFor(distance)!;
+    final interval = PollingPolicy.intervalFor(
+      distance,
+      alarmRadiusMeters: journey.alarmRadiusMeters,
+    )!;
     final now = _clock();
     final saved = await _saveIfCurrent(
       journey.afterCheck(
@@ -94,6 +97,7 @@ class JourneyEngine {
     final delay = PollingPolicy.retryDelay(
       journey.lastDistanceMeters,
       failures,
+      alarmRadiusMeters: journey.alarmRadiusMeters,
     );
     final now = _clock();
     final saved = await _saveIfCurrent(

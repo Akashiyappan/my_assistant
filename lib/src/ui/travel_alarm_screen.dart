@@ -85,9 +85,14 @@ class _TravelAlarmScreenState extends State<TravelAlarmScreen> {
                     child: _DestinationForm(
                       key: ValueKey(_controller.lastDestination == null),
                       initial: _controller.lastDestination,
+                      savedDestinations: _controller.savedDestinations,
                       enabled: !_busy,
-                      onStart: (destination) =>
-                          _run(() => _controller.start(destination)),
+                      onStart: (destination, radius) => _run(
+                        () => _controller.start(
+                          destination,
+                          alarmRadiusMeters: radius,
+                        ),
+                      ),
                     ),
                   ),
                 )
@@ -114,13 +119,15 @@ class _DestinationForm extends StatefulWidget {
   const _DestinationForm({
     super.key,
     required this.initial,
+    required this.savedDestinations,
     required this.enabled,
     required this.onStart,
   });
 
   final Destination? initial;
   final bool enabled;
-  final ValueChanged<Destination> onStart;
+  final List<Destination> savedDestinations;
+  final void Function(Destination, double) onStart;
 
   @override
   State<_DestinationForm> createState() => _DestinationFormState();
@@ -130,6 +137,7 @@ class _DestinationFormState extends State<_DestinationForm> {
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.initial?.name);
   late Destination? _selectedDestination = widget.initial;
+  double _radius = 5000;
 
   @override
   void dispose() {
@@ -167,6 +175,7 @@ class _DestinationFormState extends State<_DestinationForm> {
         latitude: point.latitude,
         longitude: point.longitude,
       ),
+      _radius,
     );
   }
 
@@ -182,6 +191,27 @@ class _DestinationFormState extends State<_DestinationForm> {
             decoration: const InputDecoration(labelText: 'Destination name'),
             validator: (value) => value!.trim().isEmpty ? 'Enter a name' : null,
           ),
+          if (widget.savedDestinations.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: Text('Saved destinations'),
+            ),
+            Wrap(
+              spacing: 8,
+              children: widget.savedDestinations
+                  .map(
+                    (destination) => ActionChip(
+                      label: Text(destination.name),
+                      onPressed: () => setState(() {
+                        _selectedDestination = destination;
+                        _name.text = destination.name;
+                      }),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ],
           const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: widget.enabled ? _chooseOnMap : null,
@@ -201,7 +231,10 @@ class _DestinationFormState extends State<_DestinationForm> {
           else
             Row(
               children: [
-                const Icon(Icons.location_on_rounded, color: AppColors.forestGreen),
+                const Icon(
+                  Icons.location_on_rounded,
+                  color: AppColors.forestGreen,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -212,14 +245,38 @@ class _DestinationFormState extends State<_DestinationForm> {
               ],
             ),
           const SizedBox(height: 20),
+          DropdownButtonFormField<double>(
+            initialValue: _radius,
+            decoration: const InputDecoration(
+              labelText: 'Arrival alarm radius',
+            ),
+            items: const [1000.0, 2000.0, 5000.0, 10000.0]
+                .map(
+                  (meters) => DropdownMenuItem(
+                    value: meters,
+                    child: Text(
+                      meters >= 1000
+                          ? '${meters ~/ 1000} km'
+                          : '${meters.round()} m',
+                    ),
+                  ),
+                )
+                .toList(),
+            onChanged: widget.enabled
+                ? (value) => setState(() => _radius = value ?? 5000)
+                : null,
+          ),
+          const SizedBox(height: 12),
           PrimaryButton(
             label: 'Start alarm',
             icon: Icons.alarm_on_rounded,
-            onPressed: widget.enabled && _selectedDestination != null ? _submit : null,
+            onPressed: widget.enabled && _selectedDestination != null
+                ? _submit
+                : null,
           ),
           const SizedBox(height: 12),
           Text(
-            'The alarm rings when you are within 5 km.',
+            'The alarm rings when you enter the selected radius.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
@@ -255,6 +312,10 @@ class _JourneyView extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(journey.destination.name, style: theme.textTheme.titleLarge),
+        const SizedBox(height: 4),
+        Text(
+          'Arrival radius: ${(journey.alarmRadiusMeters / 1000).toStringAsFixed(journey.alarmRadiusMeters % 1000 == 0 ? 0 : 1)} km',
+        ),
         const SizedBox(height: 8),
         Text(describeJourney(journey)),
         if (warning != null && !ringing) ...[
