@@ -163,6 +163,8 @@ class ReminderEntry {
     required this.createdAt,
     this.repeat = 'never',
     this.completed = false,
+    this.vibrationSeconds = 5,
+    this.priority = 'normal',
   });
 
   final String id;
@@ -173,6 +175,8 @@ class ReminderEntry {
   /// One of never, daily, weekly, or monthly.
   final String repeat;
   final bool completed;
+  final int vibrationSeconds;
+  final String priority;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -181,6 +185,8 @@ class ReminderEntry {
     'createdAt': createdAt.toIso8601String(),
     'repeat': repeat,
     'completed': completed,
+    'vibrationSeconds': vibrationSeconds,
+    'priority': priority,
   };
 
   static ReminderEntry fromJson(Map<String, dynamic> json) => ReminderEntry(
@@ -193,6 +199,11 @@ class ReminderEntry {
         DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
     repeat: json['repeat'] as String? ?? 'never',
     completed: json['completed'] as bool? ?? false,
+    vibrationSeconds:
+        (json['vibrationSeconds'] as num?)?.toInt().clamp(0, 15).toInt() ?? 5,
+    priority: const {'low', 'normal', 'high'}.contains(json['priority'])
+        ? json['priority'] as String
+        : 'normal',
   );
 }
 
@@ -370,6 +381,8 @@ class UtilitiesNotifier extends Notifier<UtilitiesState> {
             id: reminder.id,
             title: reminder.title,
             scheduledAt: reminder.scheduledAt,
+            vibrationSeconds: reminder.vibrationSeconds,
+            priority: reminder.priority,
           ),
         ),
   );
@@ -569,6 +582,8 @@ class UtilitiesNotifier extends Notifier<UtilitiesState> {
     String title,
     DateTime scheduledAt, {
     String repeat = 'never',
+    int vibrationSeconds = 5,
+    String priority = 'normal',
   }) {
     final now = DateTime.now();
     final reminder = ReminderEntry(
@@ -577,6 +592,8 @@ class UtilitiesNotifier extends Notifier<UtilitiesState> {
       scheduledAt: scheduledAt,
       createdAt: now,
       repeat: repeat,
+      vibrationSeconds: vibrationSeconds.clamp(0, 15).toInt(),
+      priority: priority,
     );
     final reminders = [...state.reminders, reminder]
       ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
@@ -613,6 +630,8 @@ class UtilitiesNotifier extends Notifier<UtilitiesState> {
             id: updatedId,
             title: reminder.title,
             scheduledAt: next,
+            vibrationSeconds: reminder.vibrationSeconds,
+            priority: reminder.priority,
           ),
         );
         return ReminderEntry(
@@ -621,6 +640,8 @@ class UtilitiesNotifier extends Notifier<UtilitiesState> {
           scheduledAt: next,
           createdAt: reminder.createdAt,
           repeat: reminder.repeat,
+          vibrationSeconds: reminder.vibrationSeconds,
+          priority: reminder.priority,
         );
       }
       if (!reminder.completed) {
@@ -631,6 +652,8 @@ class UtilitiesNotifier extends Notifier<UtilitiesState> {
             id: reminder.id,
             title: reminder.title,
             scheduledAt: reminder.scheduledAt,
+            vibrationSeconds: reminder.vibrationSeconds,
+            priority: reminder.priority,
           ),
         );
       }
@@ -641,6 +664,8 @@ class UtilitiesNotifier extends Notifier<UtilitiesState> {
         createdAt: reminder.createdAt,
         repeat: reminder.repeat,
         completed: !reminder.completed,
+        vibrationSeconds: reminder.vibrationSeconds,
+        priority: reminder.priority,
       );
     }).toList();
     state = state.copyWith(reminders: reminders);

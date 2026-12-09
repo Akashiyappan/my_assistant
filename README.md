@@ -8,7 +8,7 @@ Sky Assistant is a Flutter utility app for travel, media, productivity, and ever
 - **GPS Speedometer:** live GPS speed in km/h or mph.
 - **Video to Audio:** extracts audio from supported video files.
 - **Quick Notes:** create, edit, pin, and search notes.
-- **Smart Reminders:** schedule one-time or daily, weekly, and monthly reminders; mark reminders complete.
+- **Smart Reminders:** schedule one-time or daily, weekly, and monthly reminders; choose low, normal, or high priority; set vibration from 0 to 15 seconds (5 seconds by default); and mark reminders complete. Android supports the selected vibration duration. iOS applies its system notification vibration behavior.
 - **Expense Calculator:** organize expenses by group, split an expense among named participants, and review net settle-up balances.
 - **Document Reader:** open supported PDF, Word, and PowerPoint files.
 - **Data portability:** export structured notes, reminders, groups, expenses, and recent activity as JSON and restore a backup from Settings.

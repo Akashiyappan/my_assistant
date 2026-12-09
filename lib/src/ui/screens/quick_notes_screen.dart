@@ -13,58 +13,11 @@ class QuickNotesScreen extends ConsumerWidget {
     WidgetRef ref, {
     QuickNoteEntry? note,
   }) async {
-    final titleController = TextEditingController(text: note?.title ?? '');
-    final contentController = TextEditingController(text: note?.content ?? '');
-    final result = await showDialog<(String, String)>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(note == null ? 'New Quick Note' : 'Edit Note'),
-        content: SizedBox(
-          width: 480,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: titleController,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(labelText: 'Title'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: contentController,
-                autofocus: note == null,
-                minLines: 4,
-                maxLines: 8,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Note',
-                  alignLabelWithHint: true,
-                  hintText: 'Write something you want to remember…',
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (contentController.text.trim().isEmpty) return;
-              Navigator.pop(dialogContext, (
-                titleController.text,
-                contentController.text,
-              ));
-            },
-            child: const Text('Save'),
-          ),
-        ],
+    final result = await Navigator.of(context).push<(String, String)>(
+      MaterialPageRoute<(String, String)>(
+        builder: (_) => _QuickNoteEditor(note: note),
       ),
     );
-    titleController.dispose();
-    contentController.dispose();
     if (result == null) return;
     final notifier = ref.read(utilitiesProvider.notifier);
     if (note == null) {
@@ -169,6 +122,152 @@ class QuickNotesScreen extends ConsumerWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _QuickNoteEditor extends StatefulWidget {
+  const _QuickNoteEditor({this.note});
+
+  final QuickNoteEntry? note;
+
+  @override
+  State<_QuickNoteEditor> createState() => _QuickNoteEditorState();
+}
+
+class _QuickNoteEditorState extends State<_QuickNoteEditor> {
+  late final _titleController = TextEditingController(
+    text: widget.note?.title ?? '',
+  );
+  late final _contentController = TextEditingController(
+    text: widget.note?.content ?? '',
+  );
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _contentController.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final content = _contentController.text.trim();
+    if (content.isEmpty) return;
+    Navigator.of(context).pop((_titleController.text, content));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final content = _contentController.text.trim();
+    final wordCount = content.isEmpty
+        ? 0
+        : content.split(RegExp(r'\s+')).length;
+
+    return AppScaffold(
+      body: Padding(
+        padding: const EdgeInsets.all(AppSpacing.page),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppHeader(
+              title: widget.note == null ? 'New note' : 'Edit note',
+              subtitle: 'A quiet place to collect your thoughts',
+              showBackButton: true,
+            ),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 10,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: AppColors.paleMint,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(
+                        Icons.sticky_note_2_rounded,
+                        color: AppColors.forestGreen,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: TextField(
+                        controller: _titleController,
+                        autofocus: widget.note == null,
+                        textCapitalization: TextCapitalization.sentences,
+                        style: Theme.of(context).textTheme.titleLarge
+                            ?.copyWith(color: AppColors.deepGreen),
+                        decoration: const InputDecoration(
+                          hintText: 'Give your note a title',
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          filled: false,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
+                  child: TextField(
+                    controller: _contentController,
+                    onChanged: (_) => setState(() {}),
+                    autofocus: widget.note != null,
+                    expands: true,
+                    minLines: null,
+                    maxLines: null,
+                    textCapitalization: TextCapitalization.sentences,
+                    textAlignVertical: TextAlignVertical.top,
+                    style: Theme.of(context).textTheme.bodyLarge
+                        ?.copyWith(fontSize: 16, height: 1.55),
+                    decoration: const InputDecoration(
+                      hintText: 'Start writing…',
+                      alignLabelWithHint: true,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      filled: false,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.notes_rounded,
+                    size: 17,
+                    color: AppColors.mutedText,
+                  ),
+                  const SizedBox(width: 7),
+                  Text(
+                    '$wordCount words · ${content.length} characters',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+            PrimaryButton(
+              label: 'Save note',
+              icon: Icons.check_rounded,
+              onPressed: content.isEmpty ? null : _save,
+            ),
+          ],
+        ),
       ),
     );
   }

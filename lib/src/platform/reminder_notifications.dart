@@ -54,6 +54,8 @@ class ReminderNotifications {
     required String id,
     required String title,
     required DateTime scheduledAt,
+    int vibrationSeconds = 5,
+    String priority = 'normal',
   }) async {
     await _initialize();
     if (!await requestPermission()) return false;
@@ -62,17 +64,9 @@ class ReminderNotifications {
       title: title,
       body: 'Your scheduled reminder is due.',
       scheduledDate: tz.TZDateTime.from(scheduledAt.toUtc(), tz.UTC),
-      notificationDetails: const NotificationDetails(
-        android: AndroidNotificationDetails(
-          'smart_reminders',
-          'Smart reminders',
-          channelDescription:
-              'Scheduled reminders you create in Sky Assistant.',
-          importance: Importance.high,
-          priority: Priority.high,
-          category: AndroidNotificationCategory.reminder,
-        ),
-        iOS: DarwinNotificationDetails(),
+      notificationDetails: _details(
+        vibrationSeconds: vibrationSeconds,
+        priority: priority,
       ),
       androidScheduleMode: await _scheduleMode(),
       payload: id,
@@ -86,7 +80,16 @@ class ReminderNotifications {
   }
 
   Future<void> rescheduleAll(
-    Iterable<({String id, String title, DateTime scheduledAt})> reminders,
+    Iterable<
+      ({
+        String id,
+        String title,
+        DateTime scheduledAt,
+        int vibrationSeconds,
+        String priority,
+      })
+    >
+    reminders,
   ) async {
     await _initialize();
     try {
@@ -94,11 +97,16 @@ class ReminderNotifications {
       final pendingIds = pending.map((request) => request.id).toSet();
       for (final reminder in reminders) {
         if (!reminder.scheduledAt.isAfter(DateTime.now())) continue;
-        if (pendingIds.contains(_notificationId(reminder.id))) continue;
+        final notificationId = _notificationId(reminder.id);
+        if (pendingIds.contains(notificationId)) {
+          await _plugin.cancel(id: notificationId);
+        }
         await _scheduleWithoutPermissionPrompt(
           id: reminder.id,
           title: reminder.title,
           scheduledAt: reminder.scheduledAt,
+          vibrationSeconds: reminder.vibrationSeconds,
+          priority: reminder.priority,
         );
       }
     } catch (error) {
@@ -110,26 +118,60 @@ class ReminderNotifications {
     required String id,
     required String title,
     required DateTime scheduledAt,
+    required int vibrationSeconds,
+    required String priority,
   }) async {
     await _plugin.zonedSchedule(
       id: _notificationId(id),
       title: title,
       body: 'Your scheduled reminder is due.',
       scheduledDate: tz.TZDateTime.from(scheduledAt.toUtc(), tz.UTC),
-      notificationDetails: const NotificationDetails(
-        android: AndroidNotificationDetails(
-          'smart_reminders',
-          'Smart reminders',
-          channelDescription:
-              'Scheduled reminders you create in Sky Assistant.',
-          importance: Importance.high,
-          priority: Priority.high,
-          category: AndroidNotificationCategory.reminder,
-        ),
-        iOS: DarwinNotificationDetails(),
+      notificationDetails: _details(
+        vibrationSeconds: vibrationSeconds,
+        priority: priority,
       ),
       androidScheduleMode: await _scheduleMode(),
       payload: id,
+    );
+  }
+
+  NotificationDetails _details({
+    required int vibrationSeconds,
+    required String priority,
+  }) {
+    final duration = vibrationSeconds.clamp(0, 15).toInt();
+    final importance = switch (priority) {
+      'low' => Importance.low,
+      'high' => Importance.high,
+      _ => Importance.defaultImportance,
+    };
+    final notificationPriority = switch (priority) {
+      'low' => Priority.low,
+      'high' => Priority.high,
+      _ => Priority.defaultPriority,
+    };
+    final interruptionLevel = switch (priority) {
+      'low' => InterruptionLevel.passive,
+      _ => InterruptionLevel.active,
+    };
+    return NotificationDetails(
+      android: AndroidNotificationDetails(
+        'smart_reminders_${priority}_v$duration',
+        'Reminders · ${priority[0].toUpperCase()}${priority.substring(1)} · ${duration}s vibration',
+        channelDescription:
+            'Scheduled reminders with $priority priority and a $duration second vibration setting.',
+        importance: importance,
+        priority: notificationPriority,
+        category: AndroidNotificationCategory.reminder,
+        enableVibration: duration > 0,
+        vibrationPattern: duration == 0
+            ? null
+            : Int64List.fromList([0, duration * 1000]),
+      ),
+      iOS: DarwinNotificationDetails(
+        presentSound: priority != 'low',
+        interruptionLevel: interruptionLevel,
+      ),
     );
   }
 

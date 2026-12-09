@@ -19,6 +19,9 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
   late TimeOfDay _selectedTime;
   bool _saving = false;
   String _repeat = 'never';
+  String _priority = 'normal';
+  int _vibrationSeconds = 5;
+  bool _durationCustomized = false;
 
   @override
   void initState() {
@@ -68,13 +71,21 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
     setState(() => _saving = true);
     final reminder = ref
         .read(utilitiesProvider.notifier)
-        .addReminder(title, _scheduledAt, repeat: _repeat);
+        .addReminder(
+          title,
+          _scheduledAt,
+          repeat: _repeat,
+          vibrationSeconds: _vibrationSeconds,
+          priority: _priority,
+        );
     var scheduled = false;
     try {
       scheduled = await ReminderNotifications.instance.schedule(
         id: reminder.id,
         title: reminder.title,
         scheduledAt: reminder.scheduledAt,
+        vibrationSeconds: reminder.vibrationSeconds,
+        priority: reminder.priority,
       );
     } catch (_) {
       scheduled = false;
@@ -153,6 +164,67 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                     onChanged: (value) =>
                         setState(() => _repeat = value ?? 'never'),
                   ),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    initialValue: _priority,
+                    decoration: const InputDecoration(
+                      labelText: 'Reminder priority',
+                      prefixIcon: Icon(Icons.flag_outlined),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'low', child: Text('Low')),
+                      DropdownMenuItem(value: 'normal', child: Text('Normal')),
+                      DropdownMenuItem(value: 'high', child: Text('High')),
+                    ],
+                    onChanged: (value) => setState(() {
+                      _priority = value ?? 'normal';
+                      if (!_durationCustomized) {
+                        _vibrationSeconds = switch (_priority) {
+                          'low' => 2,
+                          'high' => 10,
+                          _ => 5,
+                        };
+                      }
+                    }),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.vibration_rounded,
+                        color: AppColors.forestGreen,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      const Expanded(child: Text('Vibration duration')),
+                      Text(
+                        _vibrationSeconds == 0
+                            ? 'Off'
+                            : '$_vibrationSeconds sec',
+                        style: const TextStyle(
+                          color: AppColors.deepGreen,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Slider(
+                    value: _vibrationSeconds.toDouble(),
+                    min: 0,
+                    max: 15,
+                    divisions: 15,
+                    label: _vibrationSeconds == 0
+                        ? 'Off'
+                        : '$_vibrationSeconds seconds',
+                    onChanged: (value) => setState(() {
+                      _vibrationSeconds = value.round();
+                      _durationCustomized = true;
+                    }),
+                  ),
+                  Text(
+                    'Priority presets vibration to 2, 5, or 10 seconds. You can adjust it from 0–15 seconds. iPhone vibration timing follows iOS settings.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                   const SizedBox(height: 12),
                   PrimaryButton(
                     label: _saving ? 'Setting reminder…' : 'Set Reminder',
@@ -190,7 +262,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                       ),
                     ),
                     subtitle: Text(
-                      '${_formatDateTime(reminder.scheduledAt)} · ${reminder.repeat}',
+                      '${_formatDateTime(reminder.scheduledAt)} · ${reminder.repeat} · ${reminder.priority} priority · ${reminder.vibrationSeconds == 0 ? 'vibration off' : '${reminder.vibrationSeconds}s vibration'}',
                     ),
                     trailing: Wrap(
                       children: [
