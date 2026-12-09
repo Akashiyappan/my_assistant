@@ -62,7 +62,7 @@ class _AllUtilitiesScreenState extends ConsumerState<AllUtilitiesScreen> {
         }
 
         return ListView(
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: const EdgeInsets.all(AppSpacing.page),
           children: [
             const AppHeader(
               title: 'All Utilities',

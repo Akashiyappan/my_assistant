@@ -48,8 +48,8 @@ class AppHeader extends StatelessWidget {
                   Text(
                     subtitle!,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.mutedText,
-                      fontWeight: FontWeight.w500,
+                      color: AppColors.forestGreen,
+                      fontWeight: FontWeight.w600,
                       fontSize: 13.5,
                     ),
                   ),
@@ -58,7 +58,7 @@ class AppHeader extends StatelessWidget {
                 Text(
                   title,
                   style: theme.textTheme.headlineMedium?.copyWith(
-                    color: AppColors.darkText,
+                    color: AppColors.deepGreen,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -93,10 +93,10 @@ class _HeaderIconButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: AppColors.softIvory,
+        color: AppColors.glassWhite,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: AppColors.softBorder),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.95)),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),

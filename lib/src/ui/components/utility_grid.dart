@@ -7,8 +7,8 @@ class UtilityGrid extends StatelessWidget {
   const UtilityGrid({
     super.key,
     required this.children,
-    this.crossAxisSpacing = 12,
-    this.mainAxisSpacing = 12,
+    this.crossAxisSpacing = 14,
+    this.mainAxisSpacing = 14,
   });
 
   final List<UtilitySquareCard> children;

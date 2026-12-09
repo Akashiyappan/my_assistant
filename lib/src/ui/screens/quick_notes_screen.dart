@@ -92,9 +92,9 @@ class QuickNotesScreen extends ConsumerWidget {
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          AppSpacing.md,
-          AppSpacing.md,
+          AppSpacing.page,
+          AppSpacing.page,
+          AppSpacing.page,
           96,
         ),
         children: [

@@ -118,7 +118,7 @@ class SettingsScreen extends ConsumerWidget {
     final notifier = ref.read(utilitiesProvider.notifier);
 
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(AppSpacing.page),
       children: [
         const AppHeader(title: 'Settings', subtitle: 'Preferences & storage'),
         const SectionHeader(title: 'Data & Privacy'),

@@ -207,7 +207,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         };
 
         return ListView(
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: const EdgeInsets.all(AppSpacing.page),
           children: [
             AppHeader(
               title: 'Sky Assistant',

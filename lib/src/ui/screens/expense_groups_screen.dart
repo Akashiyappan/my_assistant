@@ -203,7 +203,7 @@ class _ExpenseGroupsScreenState extends ConsumerState<ExpenseGroupsScreen> {
 
     return AppScaffold(
       body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: const EdgeInsets.all(AppSpacing.page),
         children: [
           AppHeader(
             title: 'Expense Calculator',

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import 'premium_surface.dart';
 
 /// Rounded Soft Ivory search bar for filtering utilities.
 class AppSearchBar extends StatelessWidget {
@@ -17,29 +18,16 @@ class AppSearchBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.softIvory,
-        borderRadius: BorderRadius.circular(AppSpacing.searchRadius),
-        border: Border.all(color: AppColors.softBorder),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.darkText.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    return PremiumSurface(
+      radius: AppSpacing.searchRadius,
+      borderColor: AppColors.softBorder.withValues(alpha: 0.8),
       child: ValueListenableBuilder<TextEditingValue>(
         valueListenable: controller,
         builder: (context, value, _) {
           return TextField(
             controller: controller,
             onChanged: onChanged,
-            style: const TextStyle(
-              color: AppColors.darkText,
-              fontSize: 14.5,
-            ),
+            style: const TextStyle(color: AppColors.darkText, fontSize: 14.5),
             decoration: InputDecoration(
               hintText: hintText,
               hintStyle: const TextStyle(color: AppColors.mutedText),

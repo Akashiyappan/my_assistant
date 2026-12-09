@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import 'premium_surface.dart';
 
 /// Rounded-square utility card used uniformly across Home and All Utilities grids.
 class UtilitySquareCard extends StatelessWidget {
@@ -23,27 +24,16 @@ class UtilitySquareCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accentColor =
-        useTerracottaAccent ? AppColors.terracotta : AppColors.forestGreen;
-    final iconBg = accentColor.withValues(alpha: 0.14);
+    final accentColor = useTerracottaAccent
+        ? AppColors.terracotta
+        : AppColors.forestGreen;
+    final iconBg = accentColor.withValues(alpha: 0.20);
     final theme = Theme.of(context);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.softIvory,
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        border: Border.all(
-          color: isActive ? AppColors.forestGreen : AppColors.softBorder,
-          width: isActive ? 1.4 : 1.0,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.darkText.withValues(alpha: 0.035),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    return PremiumSurface(
+      borderColor: isActive
+          ? AppColors.vividGreen.withValues(alpha: 0.66)
+          : AppColors.softBorder.withValues(alpha: 0.8),
       child: Material(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
@@ -111,8 +101,9 @@ class UtilitySquareCard extends StatelessWidget {
                           color: isActive
                               ? AppColors.forestGreen
                               : AppColors.mutedText,
-                          fontWeight:
-                              isActive ? FontWeight.w600 : FontWeight.w500,
+                          fontWeight: isActive
+                              ? FontWeight.w600
+                              : FontWeight.w500,
                         ),
                       ),
                     ],

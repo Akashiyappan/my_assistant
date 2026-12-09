@@ -102,7 +102,7 @@ class _SpeedometerScreenState extends ConsumerState<SpeedometerScreen> {
 
     return AppScaffold(
       body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: const EdgeInsets.all(AppSpacing.page),
         children: [
           const AppHeader(
             title: 'GPS Speedometer',

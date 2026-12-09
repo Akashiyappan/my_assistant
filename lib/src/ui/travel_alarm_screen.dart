@@ -71,7 +71,7 @@ class _TravelAlarmScreenState extends State<TravelAlarmScreen> {
         builder: (context, _) {
           final journey = _controller.journey;
           return ListView(
-            padding: const EdgeInsets.all(AppSpacing.md),
+            padding: const EdgeInsets.all(AppSpacing.page),
             children: [
               const AppHeader(
                 title: 'Destination alarm',

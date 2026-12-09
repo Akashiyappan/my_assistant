@@ -26,7 +26,7 @@ class SectionHeader extends StatelessWidget {
           Text(
             title,
             style: theme.textTheme.titleLarge?.copyWith(
-              color: AppColors.darkText,
+              color: AppColors.deepGreen,
               fontWeight: FontWeight.w700,
             ),
           ),

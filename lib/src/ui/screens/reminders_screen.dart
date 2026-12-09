@@ -99,7 +99,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
     final notifier = ref.read(utilitiesProvider.notifier);
     return AppScaffold(
       body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: const EdgeInsets.all(AppSpacing.page),
         children: [
           const AppHeader(
             title: 'Smart Reminders',

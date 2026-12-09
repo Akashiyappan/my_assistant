@@ -27,7 +27,7 @@ class ActivityScreen extends ConsumerWidget {
         final ringing = journey?.status == JourneyStatus.ringing;
 
         return ListView(
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: const EdgeInsets.all(AppSpacing.page),
           children: [
             AppHeader(
               title: 'Activity',
@@ -42,8 +42,7 @@ class ActivityScreen extends ConsumerWidget {
                       final confirmed = await CustomDialog.showConfirmation(
                         context,
                         title: 'Clear Activity Log?',
-                        message:
-                            'Remove recent utility activity entries from this device?',
+                        message: 'Remove recent utility activity entries from this device?',
                         confirmLabel: 'Clear',
                         isDestructive: true,
                       );
@@ -80,8 +79,7 @@ class ActivityScreen extends ConsumerWidget {
             if (utilState.activities.isEmpty)
               const StatusCard(
                 title: 'No recent events',
-                statusText:
-                    'Your expense entries, voice notes, and downloads appear here.',
+                statusText: 'Your expense entries, voice notes, and downloads appear here.',
                 icon: Icons.timeline_rounded,
               )
             else
@@ -90,7 +88,8 @@ class ActivityScreen extends ConsumerWidget {
                   padding: const EdgeInsets.only(bottom: 10),
                   child: StatusCard(
                     title: event.utilityTitle,
-                    statusText: '${event.summary} • ${_fmtTime(event.timestamp)}',
+                    statusText:
+                        '${event.summary} • ${_fmtTime(event.timestamp)}',
                     icon: Icons.history_rounded,
                     useTerracotta: true,
                   ),
@@ -108,7 +107,9 @@ class ActivityScreen extends ConsumerWidget {
                     SectionHeader(
                       title: 'Saved Media & Audio (${records.length})',
                     ),
-                    ...records.take(5).map(
+                    ...records
+                        .take(5)
+                        .map(
                           (rec) => Padding(
                             padding: const EdgeInsets.only(bottom: 10),
                             child: StatusCard(

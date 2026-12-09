@@ -1,5 +1,6 @@
 export 'app_bottom_navigation.dart';
 export 'app_buttons.dart';
+export 'premium_surface.dart';
 export 'app_header.dart';
 export 'app_scaffold.dart';
 export 'app_search_bar.dart';
