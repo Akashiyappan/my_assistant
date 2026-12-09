@@ -16,8 +16,9 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
   });
 
-  testWidgets('Home dashboard displays 6 square utility cards and bottom nav',
-      (tester) async {
+  testWidgets('Home dashboard displays 7 square utility cards and bottom nav', (
+    tester,
+  ) async {
     final controller = JourneyController.forPlatform();
 
     await tester.pumpWidget(
@@ -30,26 +31,29 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('My Assistant'), findsOneWidget);
+    expect(find.text('Sky Assistant'), findsOneWidget);
     expect(find.text('What do you need today?'), findsOneWidget);
-    expect(find.byType(UtilitySquareCard), findsNWidgets(5));
+    expect(find.byType(UtilitySquareCard), findsNWidgets(7));
     expect(find.text('Destination Alarm'), findsOneWidget);
     expect(find.text('Video to Audio Extractor'), findsOneWidget);
-    expect(find.text('Calculator'), findsOneWidget);
-    expect(find.text('Voice Notes'), findsOneWidget);
+    expect(find.text('GPS Speedometer'), findsOneWidget);
+    expect(find.text('Quick Notes'), findsOneWidget);
+    expect(find.text('Smart Reminders'), findsOneWidget);
     expect(find.text('Expense Calculator'), findsOneWidget);
+    expect(find.text('Calculator'), findsNothing);
+    expect(find.text('Voice Notes'), findsNothing);
     expect(find.text('Insta & YouTube Downloader'), findsNothing);
     expect(find.text('Smart Media Manager'), findsNothing);
 
     final cardSize = tester.getSize(find.byType(UtilitySquareCard).first);
     expect((cardSize.width - cardSize.height).abs(), lessThan(1.0));
 
-    await tester.enterText(find.byType(TextField).first, 'Calculator');
+    await tester.enterText(find.byType(TextField).first, 'Quick Notes');
     await tester.pump();
     expect(
       find.descendant(
         of: find.byType(UtilitySquareCard),
-        matching: find.text('Calculator'),
+        matching: find.text('Quick Notes'),
       ),
       findsOneWidget,
     );
@@ -71,86 +75,60 @@ void main() {
   });
 
   testWidgets(
-      'Expense Calculator creates groups, computes split, and adds expenses',
-      (tester) async {
-    final controller = JourneyController.forPlatform();
+    'Expense Calculator creates groups, computes split, and adds expenses',
+    (tester) async {
+      final controller = JourneyController.forPlatform();
 
-    await tester.pumpWidget(
-      ProviderScope(
-        child: MaterialApp(
-          theme: AppTheme.light,
-          home: HomeScreen(controller: controller),
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: HomeScreen(controller: controller),
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Expense Calculator'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Expense Calculator'));
-    await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Expense Calculator'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Expense Calculator'));
+      await tester.pumpAndSettle();
 
-    // Create a 2-person group
-    await tester.tap(find.text('+ New Group'));
-    await tester.pumpAndSettle();
+      // Create a 2-person group
+      await tester.tap(find.text('+ New Group'));
+      await tester.pumpAndSettle();
 
-    await tester.enterText(
-      find
-          .descendant(
-            of: find.byType(AlertDialog),
-            matching: find.byType(TextField),
-          )
-          .first,
-      'Weekend Trip',
-    );
-    await tester.tap(find.text('Create Group'));
-    await tester.pumpAndSettle();
+      await tester.enterText(
+        find
+            .descendant(
+              of: find.byType(AlertDialog),
+              matching: find.byType(TextField),
+            )
+            .first,
+        'Weekend Trip',
+      );
+      await tester.tap(find.text('Create Group'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Weekend Trip (2)'), findsOneWidget);
+      expect(find.text('Weekend Trip (2)'), findsOneWidget);
 
-    // Add an expense inside the group
-    final expenseFields = find.descendant(
-      of: find.byType(Card),
-      matching: find.byType(TextField),
-    );
-    await tester.enterText(expenseFields.at(0), 'Hotel');
-    await tester.enterText(expenseFields.at(1), '100');
-    await tester.ensureVisible(find.text('Add Expense'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Add Expense'));
-    await tester.pumpAndSettle();
+      // Add an expense inside the group
+      final expenseFields = find.descendant(
+        of: find.byType(Card),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(expenseFields.at(0), 'Hotel');
+      await tester.enterText(expenseFields.at(1), '100');
+      await tester.ensureVisible(find.text('Add Expense'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add Expense'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Hotel'), findsOneWidget);
-    expect(
-      find.textContaining('Total: 100.00 • Split (2): 50.00 each'),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('Calculator performs basic arithmetic', (tester) async {
-    final controller = JourneyController.forPlatform();
-
-    await tester.pumpWidget(
-      ProviderScope(
-        child: MaterialApp(
-          theme: AppTheme.light,
-          home: HomeScreen(controller: controller),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.ensureVisible(find.text('Calculator'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Calculator'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('7'));
-    await tester.tap(find.text('+'));
-    await tester.tap(find.text('8'));
-    await tester.tap(find.text('='));
-    await tester.pump();
-
-    expect(find.text('15'), findsOneWidget);
-  });
+      expect(find.text('Hotel'), findsOneWidget);
+      expect(
+        find.textContaining('Total: 100.00 • Split (2): 50.00 each'),
+        findsOneWidget,
+      );
+    },
+  );
 }

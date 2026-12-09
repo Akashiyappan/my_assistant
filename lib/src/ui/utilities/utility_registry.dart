@@ -13,8 +13,6 @@ enum UtilityCategory {
 abstract final class UtilityIds {
   static const String destinationAlarm = 'destination_alarm';
   static const String videoToAudio = 'video_to_audio';
-  static const String calculator = 'calculator';
-  static const String voiceNotes = 'voice_notes';
   static const String expenseGroups = 'expense_groups';
   static const String documentReader = 'document_reader';
   static const String smartReminders = 'smart_reminders';
@@ -51,7 +49,7 @@ class UtilityDescriptor {
   }
 }
 
-/// Central catalog containing the 5 active utilities.
+/// Central catalog containing the active utilities.
 abstract final class UtilityCatalog {
   static const List<UtilityDescriptor> all = [
     UtilityDescriptor(
@@ -78,23 +76,6 @@ abstract final class UtilityCatalog {
       icon: Icons.audiotrack_rounded,
       useTerracotta: true,
       keywords: ['video', 'audio', 'extract', 'mp3', 'aac', 'converter'],
-    ),
-    UtilityDescriptor(
-      id: UtilityIds.calculator,
-      title: 'Calculator',
-      description: 'Clean everyday arithmetic calculator.',
-      category: UtilityCategory.productivity,
-      icon: Icons.calculate_outlined,
-      keywords: ['math', 'calc', 'numbers', 'arithmetic'],
-    ),
-    UtilityDescriptor(
-      id: UtilityIds.voiceNotes,
-      title: 'Voice Notes',
-      description: 'Capture quick voice memos and spoken notes.',
-      category: UtilityCategory.productivity,
-      icon: Icons.mic_none_rounded,
-      useTerracotta: true,
-      keywords: ['voice', 'notes', 'memo', 'audio'],
     ),
     UtilityDescriptor(
       id: UtilityIds.quickNotes,

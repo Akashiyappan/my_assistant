@@ -49,10 +49,6 @@ class _AllUtilitiesScreenState extends ConsumerState<AllUtilitiesScreen> {
                   : null,
             UtilityIds.expenseGroups =>
               '${utilState.expenseGroups.length} group(s)',
-            UtilityIds.voiceNotes =>
-              utilState.voiceNotes.isNotEmpty
-                  ? '${utilState.voiceNotes.length} saved'
-                  : null,
             UtilityIds.quickNotes =>
               utilState.quickNotes.isNotEmpty
                   ? '${utilState.quickNotes.length} saved'

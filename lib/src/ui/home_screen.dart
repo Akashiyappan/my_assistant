@@ -145,10 +145,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             journey == null ? null : (ringing ? 'Ringing!' : 'Journey active'),
           UtilityIds.expenseGroups =>
             '${utilState.expenseGroups.length} group(s)',
-          UtilityIds.voiceNotes =>
-            utilState.voiceNotes.isEmpty
-                ? null
-                : '${utilState.voiceNotes.length} note(s)',
           UtilityIds.quickNotes =>
             utilState.quickNotes.isEmpty
                 ? null
