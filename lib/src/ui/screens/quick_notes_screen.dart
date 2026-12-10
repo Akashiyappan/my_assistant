@@ -106,7 +106,7 @@ class QuickNotesScreen extends ConsumerWidget {
                       ),
                     ),
                     trailing: PopupMenuButton<String>(
-                      onSelected: (action) {
+                      onSelected: (action) async {
                         switch (action) {
                           case 'pin':
                             notifier.toggleQuickNotePin(note.id);
@@ -115,7 +115,17 @@ class QuickNotesScreen extends ConsumerWidget {
                             _editNote(context, ref, note: note);
                             break;
                           case 'delete':
-                            notifier.deleteQuickNote(note.id);
+                            final ok = await CustomDialog.showConfirmation(
+                              context,
+                              title: 'Delete "${note.title}"?',
+                              message:
+                                  'This note will be permanently removed from your account.',
+                              confirmLabel: 'Delete',
+                              isDestructive: true,
+                            );
+                            if (ok == true) {
+                              notifier.deleteQuickNote(note.id);
+                            }
                             break;
                         }
                       },

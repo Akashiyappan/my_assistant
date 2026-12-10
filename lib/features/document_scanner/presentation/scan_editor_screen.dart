@@ -577,6 +577,15 @@ class _ScanEditorScreenState extends ConsumerState<ScanEditorScreen> {
                           onPressed: _busy
                               ? null
                               : () async {
+                                  final ok = await CustomDialog.showConfirmation(
+                                    context,
+                                    title: 'Remove Page ${_pageIndex + 1}?',
+                                    message:
+                                        'This scanned page will be deleted from "${doc.title}".',
+                                    confirmLabel: 'Remove',
+                                    isDestructive: true,
+                                  );
+                                  if (ok != true) return;
                                   await ref
                                       .read(scannedDocumentsProvider.notifier)
                                       .removePage(

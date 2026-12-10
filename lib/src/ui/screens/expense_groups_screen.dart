@@ -843,7 +843,19 @@ class _ExpenseGroupsScreenState extends ConsumerState<ExpenseGroupsScreen> {
                       ),
                       IconButton(
                         tooltip: 'Delete expense',
-                        onPressed: () => notifier.deleteExpense(item.id),
+                        onPressed: () async {
+                          final ok = await CustomDialog.showConfirmation(
+                            context,
+                            title: 'Delete "${item.title}"?',
+                            message:
+                                'Remove ₹ ${item.amount.toStringAsFixed(0)} from "${activeGroup.name}"?',
+                            confirmLabel: 'Delete',
+                            isDestructive: true,
+                          );
+                          if (ok == true) {
+                            notifier.deleteExpense(item.id);
+                          }
+                        },
                         icon: Icon(
                           Icons.delete_outline_rounded,
                           color: context.textSecondary,

@@ -291,7 +291,19 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                         ),
                         IconButton(
                           tooltip: 'Delete reminder',
-                          onPressed: () => notifier.deleteReminder(reminder.id),
+                          onPressed: () async {
+                            final ok = await CustomDialog.showConfirmation(
+                              context,
+                              title: 'Delete "${reminder.title}"?',
+                              message:
+                                  'This scheduled reminder will be cancelled and removed.',
+                              confirmLabel: 'Delete',
+                              isDestructive: true,
+                            );
+                            if (ok == true) {
+                              notifier.deleteReminder(reminder.id);
+                            }
+                          },
                           icon: Icon(
                             Icons.delete_outline_rounded,
                             color: context.textSecondary,
