@@ -1,11 +1,10 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import '../../platform/journey_controller.dart';
 import '../../theme/app_theme.dart';
-import '../home_screen.dart';
+import 'auth_gate.dart';
 
 /// Branded twilight mountain splash screen matching the Sky Assistant identity.
 class SkySplashScreen extends StatefulWidget {
@@ -37,7 +36,7 @@ class _SkySplashScreenState extends State<SkySplashScreen>
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
         transitionDuration: const Duration(milliseconds: 450),
-        pageBuilder: (_, _, _) => HomeScreen(controller: widget.controller),
+        pageBuilder: (_, _, _) => AuthGate(controller: widget.controller),
         transitionsBuilder: (_, animation, _, child) =>
             FadeTransition(opacity: animation, child: child),
       ),
@@ -219,50 +218,74 @@ class _SkyEmblemLogoPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final cx = size.width / 2;
     final cy = size.height / 2;
+    final radius = size.width * 0.34;
 
-    // Soft radial aura behind the emblem
+    // Soft radial moonlight aura behind the crescent moon
     canvas.drawCircle(
       Offset(cx, cy),
-      size.width * 0.45,
+      size.width * 0.48,
       Paint()
         ..shader = RadialGradient(
           colors: [
-            Colors.white.withValues(alpha: 0.24),
+            const Color(0xFFD6CEFA).withValues(alpha: 0.30),
+            const Color(0xFF8C6DF8).withValues(alpha: 0.12),
             Colors.transparent,
           ],
+          stops: const [0.0, 0.55, 1.0],
         ).createShader(
-          Rect.fromCircle(center: Offset(cx, cy), radius: size.width * 0.45),
+          Rect.fromCircle(center: Offset(cx, cy), radius: size.width * 0.48),
         ),
     );
 
-    // Orbital ring
     canvas.save();
     canvas.translate(cx, cy);
-    canvas.rotate(-0.32);
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset.zero, width: 94, height: 34),
-      Paint()
-        ..color = Colors.white.withValues(alpha: 0.80)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.2,
+    canvas.rotate(-0.48);
+
+    // ~30% crescent with gracefully wrapped tapered horns (no dark sphere circle)
+    final outerMoon = Path()
+      ..addOval(Rect.fromCircle(center: Offset.zero, radius: radius));
+    final shadowCutout = Path()
+      ..addOval(
+        Rect.fromCircle(
+          center: Offset(radius * 0.42, 0),
+          radius: radius * 0.92,
+        ),
+      );
+    final crescent = Path.combine(
+      PathOperation.difference,
+      outerMoon,
+      shadowCutout,
     );
+
+    final moonBounds = Rect.fromCircle(center: Offset.zero, radius: radius);
+    canvas.drawPath(
+      crescent,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Colors.white,
+            Color(0xFFECE7FF),
+            Color(0xFFCFC2FA),
+          ],
+        ).createShader(moonBounds),
+    );
+
     canvas.restore();
 
-    // Central luminous 4-point Sky star (representing all smart utilities)
-    final star = Path()
-      ..moveTo(cx, cy - 30)
-      ..quadraticBezierTo(cx + 4, cy - 4, cx + 30, cy)
-      ..quadraticBezierTo(cx + 4, cy + 4, cx, cy + 30)
-      ..quadraticBezierTo(cx - 4, cy + 4, cx - 30, cy)
-      ..quadraticBezierTo(cx - 4, cy - 4, cx, cy - 30)
-      ..close();
-    canvas.drawPath(star, Paint()..color = Colors.white);
-
-    // Accent sparkle dot
+    // Subtle tiny distant stars
+    final starPaint = Paint()..color = Colors.white.withValues(alpha: 0.72);
+    canvas.drawCircle(Offset(cx - radius * 0.88, cy - radius * 0.58), 1.8, starPaint);
     canvas.drawCircle(
-      Offset(cx + 22, cy - 22),
-      4.2,
-      Paint()..color = const Color(0xFFD6CEFA).withValues(alpha: math.min(1, 0.95)),
+      Offset(cx - radius * 0.52, cy + radius * 0.82),
+      1.3,
+      Paint()..color = Colors.white.withValues(alpha: 0.48),
+    );
+    canvas.drawCircle(
+      Offset(cx + radius * 0.96, cy - radius * 0.72),
+      1.4,
+      Paint()..color = const Color(0xFFD6CEFA).withValues(alpha: 0.8),
     );
   }
 

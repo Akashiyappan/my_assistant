@@ -20,6 +20,11 @@ class PrefsJourneyStore implements JourneyStore {
 
   final SharedPreferencesAsync _prefs;
 
+  String _scopedKey(String base) {
+    final uid = FirebaseStateStore.instance.currentUserUid;
+    return uid == null ? base : '$base.$uid';
+  }
+
   @override
   Future<Journey?> load() async {
     final journey = await _decode(_journey, Journey.fromJson);
@@ -45,14 +50,15 @@ class PrefsJourneyStore implements JourneyStore {
 
   @override
   Future<Destination?> loadLastDestination() async {
-    final local = await _decode(_destination, Destination.fromJson);
+    final key = _scopedKey(_destination);
+    final local = await _decode(key, Destination.fromJson);
     if (local != null) return local;
     final cloud = await FirebaseStateStore.instance.readLastDestination();
     final data = cloud.data;
     if (!cloud.available || data == null) return null;
     try {
       final destination = Destination.fromJson(data);
-      await _prefs.setString(_destination, jsonEncode(destination.toJson()));
+      await _prefs.setString(key, jsonEncode(destination.toJson()));
       return destination;
     } catch (_) {
       return null;
@@ -61,14 +67,17 @@ class PrefsJourneyStore implements JourneyStore {
 
   @override
   Future<void> saveLastDestination(Destination destination) async {
-    await _prefs.setString(_destination, jsonEncode(destination.toJson()));
+    await _prefs.setString(
+      _scopedKey(_destination),
+      jsonEncode(destination.toJson()),
+    );
     unawaited(
       FirebaseStateStore.instance.writeLastDestination(destination.toJson()),
     );
   }
 
   Future<List<Destination>> loadSavedDestinations() async {
-    final raw = await _prefs.getString(_savedDestinations);
+    final raw = await _prefs.getString(_scopedKey(_savedDestinations));
     if (raw == null) return const [];
     try {
       return (jsonDecode(raw) as List<dynamic>)
@@ -91,7 +100,7 @@ class PrefsJourneyStore implements JourneyStore {
       ),
     ].take(10);
     await _prefs.setString(
-      _savedDestinations,
+      _scopedKey(_savedDestinations),
       jsonEncode(next.map((item) => item.toJson()).toList()),
     );
   }

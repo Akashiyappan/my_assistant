@@ -291,7 +291,18 @@ final utilitiesProvider = NotifierProvider<UtilitiesNotifier, UtilitiesState>(
 );
 
 class UtilitiesNotifier extends Notifier<UtilitiesState> {
-  static const String _storageKey = 'my_assistant.core_utilities.v2';
+  static const String _storageKeyPrefix = 'my_assistant.core_utilities.v2';
+
+  static String _storageKeyFor(String? uid) =>
+      uid == null ? _storageKeyPrefix : '$_storageKeyPrefix.$uid';
+
+  static String _localUpdatedAtKeyFor(String? uid) =>
+      '${_storageKeyFor(uid)}.updated_at';
+
+  static String _cloudSyncedKeyFor(String? uid) =>
+      '${_storageKeyFor(uid)}.cloud_synced';
+
+  String? _activeUid;
 
   static final ExpenseGroup _defaultPersonalGroup = ExpenseGroup(
     id: 'default_personal',
@@ -306,26 +317,64 @@ class UtilitiesNotifier extends Notifier<UtilitiesState> {
     return UtilitiesState(expenseGroups: [_defaultPersonalGroup]);
   }
 
+  /// Reloads utility state for the currently authenticated Firebase user.
+  Future<void> reloadForCurrentUser() => _load();
+
+  /// Resets in-memory state when a user signs out so the next user starts clean.
+  void clearInMemoryForSignOut() {
+    _activeUid = null;
+    state = UtilitiesState(expenseGroups: [_defaultPersonalGroup]);
+  }
+
   Future<void> _load() async {
     try {
+      final firebase = FirebaseStateStore.instance;
+      final uid = firebase.currentUserUid;
+      if (firebase.isInitialized && uid == null) {
+        clearInMemoryForSignOut();
+        return;
+      }
+      _activeUid = uid;
+      final storageKey = _storageKeyFor(uid);
+      final localUpdatedAtKey = _localUpdatedAtKeyFor(uid);
+      final cloudSyncedKey = _cloudSyncedKeyFor(uid);
+
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_storageKey);
+      final raw = prefs.getString(storageKey);
       final local = raw == null || raw.isEmpty
           ? null
           : _stateFromJson(jsonDecode(raw) as Map<String, dynamic>);
-      if (local != null) state = local;
-      final cloud = await FirebaseStateStore.instance.read();
+      final localUpdatedAt = DateTime.tryParse(
+        prefs.getString(localUpdatedAtKey) ?? '',
+      )?.toUtc();
+      final cloudSynced = prefs.getBool(cloudSyncedKey) ?? true;
+      state = local ?? UtilitiesState(expenseGroups: [_defaultPersonalGroup]);
+
+      final cloud = await firebase.read();
       if (!cloud.available) {
         await _restoreReminderNotifications(state.reminders);
         return;
       }
-      final loaded = cloud.data == null
+
+      final localHasNewerData =
+          local != null &&
+          (!cloudSynced ||
+              (localUpdatedAt != null &&
+                  cloud.updatedAt != null &&
+                  localUpdatedAt.isAfter(cloud.updatedAt!)));
+
+      final loaded = (cloud.data == null || localHasNewerData)
           ? (local ?? state)
           : _stateFromJson(cloud.data!);
       state = loaded;
       final payload = _stateToJson(loaded);
-      await prefs.setString(_storageKey, jsonEncode(payload));
-      if (cloud.data == null) await FirebaseStateStore.instance.write(payload);
+      await prefs.setString(storageKey, jsonEncode(payload));
+      if (cloud.data == null || localHasNewerData) {
+        final ok = await firebase.write(payload);
+        await prefs.setBool(cloudSyncedKey, ok);
+      } else {
+        await prefs.setBool(cloudSyncedKey, true);
+      }
       await _restoreReminderNotifications(loaded.reminders);
     } catch (error) {
       debugPrint('Could not load saved utility data: $error');
@@ -389,10 +438,23 @@ class UtilitiesNotifier extends Notifier<UtilitiesState> {
 
   Future<bool> _save() async {
     try {
+      final firebase = FirebaseStateStore.instance;
+      final uid = firebase.currentUserUid ?? _activeUid;
+      final storageKey = _storageKeyFor(uid);
+      final localUpdatedAtKey = _localUpdatedAtKeyFor(uid);
+      final cloudSyncedKey = _cloudSyncedKeyFor(uid);
+
       final prefs = await SharedPreferences.getInstance();
       final data = _stateToJson(state);
-      await prefs.setString(_storageKey, jsonEncode(data));
-      return await FirebaseStateStore.instance.write(data);
+      await prefs.setString(storageKey, jsonEncode(data));
+      await prefs.setString(
+        localUpdatedAtKey,
+        DateTime.now().toUtc().toIso8601String(),
+      );
+      await prefs.setBool(cloudSyncedKey, false);
+      final ok = await firebase.write(data);
+      await prefs.setBool(cloudSyncedKey, ok);
+      return ok;
     } catch (error) {
       debugPrint('Could not save utility data: $error');
       return false;
@@ -722,10 +784,8 @@ class UtilitiesNotifier extends Notifier<UtilitiesState> {
       throw const FormatException('The backup contains no supported data.');
     }
     state = imported;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_storageKey, jsonEncode(_stateToJson(imported)));
     await _restoreReminderNotifications(imported.reminders);
-    return FirebaseStateStore.instance.write(_stateToJson(imported));
+    return _save();
   }
 
   String exportBackup() => const JsonEncoder.withIndent('  ').convert({

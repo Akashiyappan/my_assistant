@@ -107,6 +107,8 @@ abstract final class AppColors {
 
 /// Illustrated asset paths for Sky Assistant theme visuals.
 abstract final class AppAssets {
+  static const String appIcon =
+      'assets/illustrations/sky_assistant_icon.jpg';
   static const String splashTwilightSky =
       'assets/illustrations/splash_twilight_sky.jpg';
   static const String destinationMapHero =

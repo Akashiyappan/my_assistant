@@ -7,6 +7,7 @@ import '../../features/smart_media_manager/models/smart_media_models.dart';
 import '../../features/smart_media_manager/presentation/smart_media_manager_screen.dart';
 import '../../features/smart_media_manager/presentation/smart_media_providers.dart';
 import '../core/journey.dart';
+import '../platform/firebase_state_store.dart';
 import '../platform/journey_controller.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_provider.dart';
@@ -209,11 +210,48 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             AppHeader(
               title: 'Hello, ${prefs.profileName} 👋',
               subtitle: 'Explore more, do more...',
-              extraTrailing: _ThemeMenuButton(
-                currentMode: prefs.themeMode,
-                onSelected: (mode) => ref
-                    .read(appPreferencesProvider.notifier)
-                    .setThemeMode(mode),
+              extraTrailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (FirebaseStateStore.instance.currentUser != null) ...[
+                    _AccountMenuButton(
+                      email:
+                          FirebaseStateStore.instance.currentUserEmail ??
+                          'Signed in',
+                      onSyncNow: () async {
+                        await ref
+                            .read(utilitiesProvider.notifier)
+                            .reloadForCurrentUser();
+                        if (!context.mounted) return;
+                        final err =
+                            FirebaseStateStore.instance.lastReadError ??
+                            FirebaseStateStore.instance.lastWriteError;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              err == null
+                                  ? 'Synced with Firebase.'
+                                  : 'Firebase sync failed: $err',
+                            ),
+                          ),
+                        );
+                      },
+                      onSignOut: () async {
+                        ref
+                            .read(utilitiesProvider.notifier)
+                            .clearInMemoryForSignOut();
+                        await FirebaseStateStore.instance.signOut();
+                      },
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  _ThemeMenuButton(
+                    currentMode: prefs.themeMode,
+                    onSelected: (mode) => ref
+                        .read(appPreferencesProvider.notifier)
+                        .setThemeMode(mode),
+                  ),
+                ],
               ),
               trailingIcon: Icons.notifications_rounded,
               trailingTooltip: 'Reminders & Alerts',
@@ -375,6 +413,93 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
+enum _AccountMenuAction { sync, signOut }
+
+class _AccountMenuButton extends StatelessWidget {
+  const _AccountMenuButton({
+    required this.email,
+    required this.onSyncNow,
+    required this.onSignOut,
+  });
+
+  final String email;
+  final VoidCallback onSyncNow;
+  final VoidCallback onSignOut;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Account',
+      child: PopupMenuButton<_AccountMenuAction>(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        onSelected: (action) {
+          switch (action) {
+            case _AccountMenuAction.sync:
+              onSyncNow();
+            case _AccountMenuAction.signOut:
+              onSignOut();
+          }
+        },
+        itemBuilder: (_) => [
+          PopupMenuItem<_AccountMenuAction>(
+            enabled: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Signed in as',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelSmall?.copyWith(color: context.textSecondary),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  email,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: context.textPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const PopupMenuDivider(),
+          PopupMenuItem<_AccountMenuAction>(
+            value: _AccountMenuAction.sync,
+            child: Row(
+              children: [
+                Icon(Icons.cloud_sync_rounded, size: 19, color: context.accentColor),
+                const SizedBox(width: 10),
+                const Text('Sync Cloud Data'),
+              ],
+            ),
+          ),
+          const PopupMenuItem<_AccountMenuAction>(
+            value: _AccountMenuAction.signOut,
+            child: Row(
+              children: [
+                Icon(Icons.logout_rounded, size: 19, color: AppColors.error),
+                SizedBox(width: 10),
+                Text(
+                  'Sign Out',
+                  style: TextStyle(
+                    color: AppColors.error,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        child: _HeaderPillBox(icon: Icons.person_outline_rounded),
+      ),
+    );
+  }
+}
+
 class _ThemeMenuButton extends StatelessWidget {
   const _ThemeMenuButton({
     required this.currentMode,
@@ -386,7 +511,6 @@ class _ThemeMenuButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
     final icon = switch (currentMode) {
       ThemeMode.dark => Icons.dark_mode_rounded,
       ThemeMode.light => Icons.light_mode_rounded,
@@ -441,30 +565,42 @@ class _ThemeMenuButton extends StatelessWidget {
               ),
             ),
         ],
-        child: Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: isDark
-                ? AppColors.nightSurface.withValues(alpha: 0.9)
-                : Colors.white.withValues(alpha: 0.92),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: isDark ? AppColors.nightBorder : AppColors.lavenderBorder,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: isDark
-                    ? Colors.black.withValues(alpha: 0.25)
-                    : AppColors.skyVioletDeep.withValues(alpha: 0.06),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Icon(icon, color: context.accentColor, size: 20),
-        ),
+        child: _HeaderPillBox(icon: icon),
       ),
+    );
+  }
+}
+
+class _HeaderPillBox extends StatelessWidget {
+  const _HeaderPillBox({required this.icon});
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = context.isDarkMode;
+    return Container(
+      width: 42,
+      height: 42,
+      decoration: BoxDecoration(
+        color: isDark
+            ? AppColors.nightSurface.withValues(alpha: 0.9)
+            : Colors.white.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isDark ? AppColors.nightBorder : AppColors.lavenderBorder,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: isDark
+                ? Colors.black.withValues(alpha: 0.25)
+                : AppColors.skyVioletDeep.withValues(alpha: 0.06),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Icon(icon, color: context.accentColor, size: 20),
     );
   }
 }

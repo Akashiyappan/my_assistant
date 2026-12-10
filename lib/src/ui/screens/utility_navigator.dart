@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../features/document_scanner/presentation/document_scanner_screen.dart';
 import '../../../features/smart_media_manager/presentation/smart_media_manager_screen.dart';
 import '../../platform/journey_controller.dart';
 import '../travel_alarm_screen.dart';
@@ -23,6 +24,7 @@ void openUtilityScreen(
     UtilityIds.videoToAudio => const SmartMediaManagerScreen(),
     UtilityIds.expenseGroups => const ExpenseGroupsScreen(),
     UtilityIds.documentReader => const DocumentReaderScreen(),
+    UtilityIds.documentScanner => const DocumentScannerScreen(),
     UtilityIds.smartReminders => const RemindersScreen(),
     UtilityIds.quickNotes => const QuickNotesScreen(),
     UtilityIds.speedometer => const SpeedometerScreen(),

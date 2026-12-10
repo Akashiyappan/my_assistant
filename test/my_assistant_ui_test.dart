@@ -86,6 +86,7 @@ void main() {
       expect(find.text('Speedometer'), findsOneWidget);
       expect(find.text('Reminders'), findsOneWidget);
       expect(find.text('Notes'), findsOneWidget);
+      expect(find.text('Scanner'), findsOneWidget);
     },
   );
 

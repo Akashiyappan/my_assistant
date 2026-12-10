@@ -17,6 +17,7 @@ abstract final class UtilityIds {
   static const String videoToAudio = 'video_to_audio';
   static const String expenseGroups = 'expense_groups';
   static const String documentReader = 'document_reader';
+  static const String documentScanner = 'document_scanner';
   static const String smartReminders = 'smart_reminders';
   static const String quickNotes = 'quick_notes';
   static const String speedometer = 'speedometer';
@@ -152,6 +153,18 @@ abstract final class UtilityCatalog {
       gradientColors: AppColors.notesGradient,
       accentColor: AppColors.roseCoral,
       keywords: ['quick', 'notes', 'memo', 'text', 'checklist'],
+    ),
+    UtilityDescriptor(
+      id: UtilityIds.documentScanner,
+      title: 'Doc Scanner',
+      shortSubtitle: 'Scan & export PDF',
+      description:
+          'Offline camera scanner with auto edge detection, filters, and PDF export.',
+      category: UtilityCategory.productivity,
+      icon: Icons.document_scanner_rounded,
+      gradientColors: AppColors.alarmGradient,
+      accentColor: AppColors.skyViolet,
+      keywords: ['scan', 'scanner', 'camera', 'pdf', 'crop', 'document'],
     ),
   ];
 

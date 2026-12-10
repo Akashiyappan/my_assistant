@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'firebase_options.dart';
+import 'src/platform/firebase_state_store.dart';
 import 'src/platform/journey_controller.dart';
 import 'src/theme/app_theme.dart';
 import 'src/theme/theme_provider.dart';
@@ -12,9 +13,16 @@ import 'src/ui/screens/sky_splash_screen.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
+    try {
+      if (Firebase.apps.isEmpty) {
+        await Firebase.initializeApp(
+          options: DefaultFirebaseOptions.currentPlatform,
+        );
+      }
+    } catch (error) {
+      FirebaseStateStore.instance.lastInitError = error.toString();
+      debugPrint('Firebase initialization failed: $error');
+    }
   }
   runApp(DestinationAlarmApp(controller: JourneyController.forPlatform()));
 }

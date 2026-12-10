@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:office_viewer/office_viewer.dart';
 
+import '../../../features/document_scanner/presentation/document_scanner_screen.dart';
 import '../../theme/app_theme.dart';
 import '../components/components.dart';
 
@@ -124,6 +125,16 @@ class _DocumentReaderScreenState extends State<DocumentReaderScreen> {
                         icon: Icons.folder_rounded,
                         isLoading: _picking,
                         onPressed: _picking ? null : _pickDocument,
+                      ),
+                      const SizedBox(height: 10),
+                      SecondaryButton(
+                        label: 'Scan Document',
+                        icon: Icons.document_scanner_rounded,
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const DocumentScannerScreen(),
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 12),
                       Text(
