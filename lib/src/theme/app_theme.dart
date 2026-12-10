@@ -108,17 +108,17 @@ abstract final class AppColors {
 /// Illustrated asset paths for Sky Assistant theme visuals.
 abstract final class AppAssets {
   static const String appIcon =
-      'assets/illustrations/sky_assistant_icon.jpg';
+      'assets/illustrations/sky_assistant_icon.webp';
   static const String splashTwilightSky =
-      'assets/illustrations/splash_twilight_sky.jpg';
+      'assets/illustrations/splash_twilight_sky.webp';
   static const String destinationMapHero =
-      'assets/illustrations/destination_map_hero.jpg';
+      'assets/illustrations/destination_map_hero.webp';
   static const String videoToAudioHero =
-      'assets/illustrations/video_to_audio_hero.jpg';
+      'assets/illustrations/video_to_audio_hero.webp';
   static const String expenseWalletHero =
-      'assets/illustrations/expense_wallet_hero.jpg';
+      'assets/illustrations/expense_wallet_hero.webp';
   static const String docReaderHero =
-      'assets/illustrations/doc_reader_hero.jpg';
+      'assets/illustrations/doc_reader_hero.webp';
 }
 
 /// 8-point spacing and consistent corner-radius design tokens.
